@@ -1,0 +1,8 @@
+node_modules/
+# Lokalna baza z prywatnymi danymi
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+dist/

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skarbonka</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="lock" class="lock" hidden>
+    <form id="login-form" class="lock-box">
+      <h1>Skarbonka</h1>
+      <p id="lock-remote" hidden>Ten serwer nie ma ustawionego hasła. Ustaw zmienną <code>APP_PASSWORD</code> i uruchom go ponownie.</p>
+      <div id="lock-fields" class="stack">
+        <label>Hasło <input type="password" name="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="bad" role="alert" hidden></p>
+        <button class="btn main">Odblokuj</button>
+      </div>
+    </form>
+  </div>
+
+  <p id="demo-info" class="demo" hidden>To demo z przykładowymi danymi, nic się nie zapisuje. <a href="./">Przejdź do własnej, pustej wersji</a></p>
+  <header class="band">
+    <div class="wrap">
+      <div class="top">
+        <span class="logo">Skarbonka</span>
+        <nav aria-label="Główna nawigacja">
+          <button type="button" data-action="tab" data-tab="month">Miesiąc</button>
+          <button type="button" data-action="tab" data-tab="bills">Stałe<b id="due-count" hidden></b></button>
+          <button type="button" data-action="tab" data-tab="savings">Oszczędności</button>
+          <button type="button" data-action="tab" data-tab="debts">Rozliczenia</button>
+        </nav>
+        <div class="tools">
+          <button type="button" data-action="settings">Ustawienia</button>
+          <button type="button" id="logout" data-action="logout" hidden>Zablokuj</button>
+        </div>
+      </div>
+      <div class="head">
+        <div>
+          <div id="month-nav" class="month-nav">
+            <button type="button" data-action="month" data-step="-1" aria-label="Poprzedni miesiąc">‹</button>
+            <strong id="month-name"></strong>
+            <button type="button" data-action="month" data-step="1" aria-label="Następny miesiąc">›</button>
+            <button type="button" id="month-today" class="today" data-action="month" data-step="0">wróć do dziś</button>
+          </div>
+          <h1 id="head-label"></h1>
+          <p id="head-figure" class="figure"></p>
+          <p id="head-note" class="note"></p>
+        </div>
+        <div id="head-actions" class="head-actions"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" class="wrap"></main>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="d-entry"><form data-form="entry">
+    <h2></h2>
+    <input type="hidden" name="id"><input type="hidden" name="kind">
+    <div class="switch">
+      <label><input type="radio" name="frequency" value="once">Jednorazowo</label>
+      <label><input type="radio" name="frequency" value="monthly">Co miesiąc</label>
+      <label data-show="expense"><input type="radio" name="frequency" value="yearly">Raz w roku</label>
+    </div>
+    <label>Kwota <span class="unit"><input name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required><i>zł</i></span></label>
+    <label><span id="entry-name-label"></span> <input name="name" list="entry-names" maxlength="120" autocomplete="off" required></label>
+    <datalist id="entry-names"></datalist>
+    <label data-show="expense">Kategoria <select name="category" data-categories></select></label>
+    <label data-show="once">Data <input name="due_date" type="date" data-req></label>
+    <div class="pair" data-show="repeat">
+      <label>Dzień miesiąca <input name="due_day" type="number" min="1" max="31" data-req></label>
+      <label data-show="yearly">Miesiąc <select name="due_month" data-months></select></label>
+    </div>
+    <label class="check" data-show="repeat expense"><input name="autopay" type="checkbox"> Pobiera się samo (karta, polecenie zapłaty)</label>
+    <label class="check" data-show="repeat expense saved"><input name="paused" type="checkbox"> Wstrzymany, nie licz go</label>
+    <details data-show="repeat expense"><summary>Dane do przelewu i notatka</summary>
+      <label>Odbiorca <input name="recipient_name" maxlength="120"></label>
+      <label>Numer konta <input name="account_number" maxlength="64" inputmode="numeric"></label>
+      <label>Tytuł przelewu <input name="payment_reference" maxlength="140"></label>
+      <label>Notatka <input name="notes" maxlength="250"></label>
+    </details>
+    <footer><button type="button" class="btn danger" data-action="delete-entry">Usuń</button><span></span>
+      <button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+  </form></dialog>
+
+  <dialog id="d-money"><form data-form="money">
+    <h2>Oszczędności</h2>
+    <input type="hidden" name="type">
+    <label>Kwota <span class="unit"><input name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required><i>zł</i></span></label>
+    <label>Cel <select name="goal"></select></label>
+    <label>Notatka (opcjonalnie) <input name="note" maxlength="80"></label>
+    <footer><span></span><button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+  </form></dialog>
+
+  <dialog id="d-goal"><form data-form="goal">
+    <h2>Cel</h2>
+    <input type="hidden" name="id">
+    <label>Na co zbierasz <input name="name" maxlength="100" placeholder="np. Wakacje" required></label>
+    <div class="pair">
+      <label>Potrzebna kwota <span class="unit"><input name="target_amount" type="number" step="0.01" min="1" inputmode="decimal" required><i>zł</i></span></label>
+      <label id="goal-current">Już odłożone <span class="unit"><input name="current_amount" type="number" step="0.01" min="0" inputmode="decimal"><i>zł</i></span></label>
+    </div>
+    <label>Na kiedy (opcjonalnie) <input name="target_date" type="date"></label>
+    <p class="hint">Z terminem policzę, ile trzeba odkładać co miesiąc.</p>
+    <footer><button type="button" class="btn danger" data-action="delete-goal">Usuń</button><span></span>
+      <button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+  </form></dialog>
+
+  <dialog id="d-debt"><form data-form="debt">
+    <h2>Dług</h2>
+    <input type="hidden" name="id">
+    <div class="switch">
+      <label><input type="radio" name="direction" value="receive">Ktoś wisi mi</label>
+      <label><input type="radio" name="direction" value="pay">Ja wiszę</label>
+      <label><input type="radio" name="direction" value="others">Inne osoby</label>
+    </div>
+    <label data-only="mine">Osoba <input name="person" list="people" maxlength="60" autocomplete="off"></label>
+    <div class="pair" data-only="others">
+      <label>Kto wisi <input name="debtor" list="people" maxlength="60" autocomplete="off"></label>
+      <label>Komu <input name="creditor" list="people" maxlength="60" autocomplete="off"></label>
+    </div>
+    <div class="pair">
+      <label>Kwota <input name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <label>Waluta <select name="currency" data-currencies></select></label>
+    </div>
+    <label>Za co (opcjonalnie) <input name="title" maxlength="150"></label>
+    <label class="check" data-only="on-account"><input name="on_account" type="checkbox"> <span id="on-account-label"></span></label>
+    <p class="hint" data-only="on-account">Odznacz, jeśli to stary dług albo pieniądze nie przeszły przez Twoje konto.</p>
+    <div id="debt-payments"></div>
+    <footer><button type="button" class="btn danger" data-action="delete-debt">Usuń</button><span></span>
+      <button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+  </form></dialog>
+  <datalist id="people"></datalist>
+
+  <dialog id="d-split"><form data-form="split">
+    <h2>Podziel rachunek</h2>
+    <label>Za co <input name="title" maxlength="150" placeholder="np. Kolacja" required></label>
+    <div class="pair">
+      <label>Kwota całego rachunku <input name="total_amount" type="number" step="0.01" min="0.01" inputmode="decimal" required></label>
+      <label>Waluta <select name="currency" data-currencies></select></label>
+    </div>
+    <label>Kto zapłacił <input name="payer_name" list="people" maxlength="60" required></label>
+    <label>Kto się składa <input name="people" autocomplete="off" placeholder="Ola, Marek, Żaneta" required></label>
+    <p class="hint">Imiona po przecinku, bez osoby, która zapłaciła.</p>
+    <label class="check"><input name="include_payer" type="checkbox"> Płacący też pokrywa swoją część</label>
+    <label data-only="my-share">Kategoria Twojej części <select name="category" data-categories></select></label>
+    <p id="split-preview" class="result" aria-live="polite"></p>
+    <footer><span></span><button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Podziel</button></footer>
+  </form></dialog>
+
+  <dialog id="d-pay"><form data-form="pay">
+    <h2>Oddane</h2>
+    <input type="hidden" name="id">
+    <p id="pay-info"></p>
+    <label>Ile oddane <input name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" required autofocus></label>
+    <p class="hint">Jeśli to tylko część, wpisz mniejszą kwotę.</p>
+    <footer><span></span><button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+  </form></dialog>
+
+  <dialog id="d-account"><form data-form="account">
+    <h2>Stan konta</h2>
+    <label>Ile masz teraz na koncie <span class="unit"><input name="balance" type="number" step="0.01" inputmode="decimal" required autofocus><i>zł</i></span></label>
+    <p class="hint">Wpisz kwotę z aplikacji banku, bez pieniędzy, które masz w Oszczędnościach. Od tej chwili stan liczy się sam. Jeśli kiedyś się rozjedzie, wpisz go tu jeszcze raz.</p>
+    <footer><span></span><button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+  </form></dialog>
+
+  <dialog id="d-plan">
+    <form data-form="plan">
+      <h2>Plan na każdy miesiąc</h2>
+      <label>Ile chcesz odkładać <span class="unit"><input name="savings_goal" type="number" step="0.01" min="0" inputmode="decimal"><i>zł</i></span></label>
+      <label>Ile przeznaczasz na życie <span class="unit"><input name="living_budget" type="number" step="0.01" min="0" inputmode="decimal"><i>zł</i></span></label>
+      <p class="hint">Na życie, czyli jedzenie, paliwo, wyjścia. Stałych opłat tu nie wliczaj, liczą się osobno.</p>
+      <p id="plan-preview" class="result" aria-live="polite"></p>
+      <footer><span></span><button type="button" class="btn" data-action="close">Anuluj</button><button class="btn main">Zapisz</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="d-settings">
+    <form data-form="settings"><h2>Ustawienia</h2></form>
+    <section>
+      <h3>Wygląd</h3>
+      <select id="theme" aria-label="Wygląd">
+        <option value="auto">Jak w systemie</option><option value="light">Jasny</option><option value="dark">Ciemny</option>
+      </select>
+    </section>
+    <section>
+      <h3>Twoje dane</h3>
+      <p id="browser-info" class="hint" hidden>Dane są zapisane tylko w tej przeglądarce i nigdzie nie są wysyłane. Znikną, gdy wyczyścisz dane przeglądarki, więc pobieraj kopię. Wczytasz ją też na innym urządzeniu.</p>
+      <div class="buttons">
+        <button type="button" class="btn" data-action="backup">Pobierz kopię</button>
+        <label class="btn">Wczytaj kopię<input type="file" id="import" accept=".json" class="sr"></label>
+        <button type="button" class="btn" data-action="csv">Wydatki do Excela</button>
+      </div>
+    </section>
+    <section id="password-section">
+      <h3>Hasło</h3>
+      <p id="password-env" hidden>Hasłem zarządza zmienna <code>APP_PASSWORD</code> na serwerze.</p>
+      <form data-form="password" id="password-form">
+        <label data-only="has-password">Obecne hasło <input type="password" name="current_password" autocomplete="current-password"></label>
+        <label>Nowe hasło (min. 6 znaków) <input type="password" name="new_password" autocomplete="new-password" minlength="6" maxlength="200"></label>
+        <div class="buttons"><button class="btn">Ustaw hasło</button>
+          <button type="button" class="btn danger" data-only="has-password" data-action="remove-password">Wyłącz hasło</button></div>
+      </form>
+    </section>
+    <footer><span></span><button type="button" class="btn" data-action="close">Zamknij</button></footer>
+  </dialog>
+
+  <dialog id="d-confirm"><form data-form="confirm">
+    <h2 id="confirm-title"></h2><p id="confirm-text"></p>
+    <footer><span></span><button type="button" class="btn" data-action="close">Anuluj</button><button id="confirm-ok" class="btn main"></button></footer>
+  </form></dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
