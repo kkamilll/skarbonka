@@ -21,6 +21,8 @@ export async function addDemoData(call) {
   }
   await post('/api/goals', { name: 'Wakacje', target_amount: 4000, current_amount: 1300, target_date: iso(new Date(now.getFullYear(), now.getMonth() + 7, 1)) });
   await post('/api/transactions', { type: 'deposit', amount: 900 });
+  // Stan konta musi być późniejszy niż wpłata wyżej, inaczej policzyłaby się drugi raz.
+  await new Promise(resolve => setTimeout(resolve, 20));
   await post('/api/account', { balance: 4312.4 });
   await post('/api/bills', { name: 'Piekarnia', amount: 18.6, category: 'Jedzenie', frequency: 'once', due_date: iso(now) });
   await post('/api/debts/split', { payer_name: 'Ja', total_amount: 120, title: 'Pizza', people: 'Ola, Marek', include_payer: true, category: 'Jedzenie' });

@@ -38,6 +38,8 @@ W Windows wystarczy dwuklik na `Uruchom Skarbonke.bat`. Port, hasło i katalog d
 
 Obie wersje używają tego samego kodu. Dane między nimi przenosi się przez kopię w Ustawieniach.
 
+**Rejestracja nie jest potrzebna.** Każdy ma dane tylko u siebie, więc nie ma wspólnego serwera, na którym trzeba by rozdzielać użytkowników. Wersję lokalną można zabezpieczyć hasłem w Ustawieniach.
+
 ## Rozwój
 
 ```bash
@@ -58,8 +60,7 @@ Każdy push do `main` uruchamia testy i publikuje stronę.
 
 ## Plany rozwoju
 
-- [ ] Wspólna baza dla telefonu i komputera (serwer z HTTPS i trwałym dyskiem)
-- [ ] Konta dla wielu użytkowników i baza w chmurze, np. PostgreSQL
+- [ ] Opcjonalne konto z logowaniem i bazą w chmurze (np. Supabase), żeby mieć te same dane na telefonie i komputerze
 - [ ] Import historii z banku (CSV)
 - [ ] Limity wydatków dla kategorii
 - [ ] Wykres wydatków z kolejnych miesięcy
