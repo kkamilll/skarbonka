@@ -1,4 +1,4 @@
-// Ten sam interfejs co node:sqlite, ale na SQLite skompilowanym do WebAssembly (sql.js).
+// Same interface as node:sqlite, but on SQLite compiled to WebAssembly (sql.js).
 export function createDatabaseClass(SQL) {
   return class DatabaseSync {
     static last = null;
@@ -14,7 +14,7 @@ export function createDatabaseClass(SQL) {
       this.inner.run('PRAGMA foreign_keys = ON');
     }
 
-    // Eksport w sql.js otwiera bazę od nowa, więc ustawienia trzeba przywrócić.
+    // Exporting in sql.js reopens the database, so settings have to be restored.
     save() {
       const bytes = this.inner.export();
       this.inner.run('PRAGMA foreign_keys = ON');

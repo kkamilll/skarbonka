@@ -1,10 +1,10 @@
-// Konto główne: stan wpisany przez użytkownika + wszystkie ruchy pieniędzy od tamtej chwili.
+// Main account: the balance entered by the user + every money movement since then.
 const { db } = require('./db');
 const { localDateISO } = require('./utils');
 
 const pad = n => String(n).padStart(2, '0');
 const isMe = name => ['ja', 'me'].includes(String(name || '').toLowerCase());
-// SQLite zapisuje czas z dokładnością do sekundy, więc bierzemy jej koniec.
+// SQLite stores time to the second, so take the end of it.
 const utc = text => (Date.parse(`${String(text).replace(' ', 'T').replace(/Z$/, '')}Z`) || 0) + 999;
 const round = n => Math.round(n * 100) / 100;
 const isAuto = b => b.kind === 'income' || b.autopay === 1;
@@ -23,7 +23,7 @@ function setAccount(start, since = Date.now()) {
   setSetting.run('account_since', String(since));
 }
 
-// Stan z chwili wpisania obejmuje już wszystko, co było wcześniej, więc liczą się tylko późniejsze ruchy.
+// The entered balance already includes everything before it, so only later movements count.
 function isAfterStart(account, date, at) {
   const startDate = localDateISO(new Date(account.since));
   return date > startDate || (date === startDate && at >= account.since);
@@ -42,7 +42,7 @@ function postPaid(bill, period, date = localDateISO(), at = Date.now()) {
   addPosting.run(bill.id, period, bill.name, signed(bill), date, at);
 }
 
-// Opłata dodana już po terminie jest od razu odhaczona. Z konta schodzi tylko, gdy termin był po wpisaniu stanu.
+// A bill added after its due date is marked as paid right away. It only leaves the account if it was due after the balance was entered.
 function postIfPassed(bill) {
   const account = getAccount();
   const period = currentPeriod(bill);
@@ -50,7 +50,7 @@ function postIfPassed(bill) {
   if (account && isAfterStart(account, date, bill.created_at)) postPaid(bill, period, date, bill.created_at);
 }
 
-// Wypłata i płatności automatyczne księgują się same, gdy nadejdzie ich dzień.
+// Salary and automatic payments post themselves when their day comes.
 function postDue() {
   const account = getAccount();
   if (!account) return;
@@ -69,7 +69,7 @@ function postDue() {
   }
 }
 
-// Zmiana wpisu poprawia tylko bieżący okres. Wcześniejsze zostają takie, jakie były naprawdę.
+// Editing an entry only changes the current period. Earlier ones stay as they really were.
 function onBillChanged(before, after) {
   if (after.frequency === 'once') {
     if (before.frequency !== 'once') removePosting.run(after.id, currentPeriod(before));
@@ -93,28 +93,28 @@ function accountEvents() {
     events.push({ type, name, note, amount: round(amount), at, date: localDateISO(new Date(at)), on: true, ...extra });
 
   for (const b of db.prepare("SELECT * FROM bills WHERE frequency = 'once'").all()) {
-    add('entry', b.name, b.kind === 'income' ? 'Wpływ' : b.category, signed(b), b.created_at, { id: b.id, date: b.due_date, on: Boolean(b.on_account) });
+    add('entry', b.name, b.kind === 'income' ? 'Income' : b.category, signed(b), b.created_at, { id: b.id, date: b.due_date, on: Boolean(b.on_account) });
   }
   for (const p of db.prepare('SELECT * FROM postings').all()) {
-    add('fixed', p.name, p.amount > 0 ? 'Stały wpływ' : 'Stała opłata', p.amount, p.created_at, { date: p.date });
+    add('fixed', p.name, p.amount > 0 ? 'Recurring income' : 'Recurring bill', p.amount, p.created_at, { date: p.date });
   }
   const goals = new Map(db.prepare('SELECT id, name FROM goals').all().map(g => [g.id, g.name]));
-  for (const t of db.prepare("SELECT * FROM transactions WHERE category != 'Przeniesienie'").all()) {
+  for (const t of db.prepare("SELECT * FROM transactions WHERE category != 'Transfer'").all()) {
     const out = t.type === 'deposit';
-    add('savings', out ? 'Odłożone' : 'Wyjęte z oszczędności', goals.get(t.goal_id) || t.note || 'Bez celu', out ? -t.amount : t.amount, t.timestamp);
+    add('savings', out ? 'Moved to savings' : 'Withdrawn from savings', goals.get(t.goal_id) || t.note || 'No goal', out ? -t.amount : t.amount, t.timestamp);
   }
-  // Konto jest w złotych, więc długi w innych walutach go nie ruszają.
+  // The account is in PLN, so debts in other currencies don't affect it.
   const debts = new Map();
   for (const d of db.prepare("SELECT * FROM debts WHERE currency = 'PLN'").all()) {
     const lent = isMe(d.creditor_name);
     if (!lent && !isMe(d.debtor_name)) continue;
     const person = lent ? d.debtor_name : d.creditor_name;
     debts.set(d.id, { lent, person, title: d.title });
-    if (d.on_account) add('debt', `${lent ? 'Pożyczone dla' : 'Pożyczone od'}: ${person}`, d.title, lent ? -d.amount : d.amount, utc(d.created_at));
+    if (d.on_account) add('debt', `${lent ? 'Lent to' : 'Borrowed from'}: ${person}`, d.title, lent ? -d.amount : d.amount, utc(d.created_at));
   }
   for (const p of db.prepare('SELECT * FROM payments').all()) {
     const d = debts.get(p.debt_id);
-    if (d) add('debt', `${d.lent ? 'Oddane przez' : 'Oddane dla'}: ${d.person}`, d.title, d.lent ? p.amount : -p.amount, utc(p.created_at));
+    if (d) add('debt', `${d.lent ? 'Repaid by' : 'Repaid to'}: ${d.person}`, d.title, d.lent ? p.amount : -p.amount, utc(p.created_at));
   }
   return events.sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at);
 }

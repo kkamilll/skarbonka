@@ -5,8 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-describe('Wersja na GitHub Pages', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skarbonka-pages-'));
+describe('GitHub Pages version', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'myBudget-pages-'));
   const url = file => pathToFileURL(path.join(dir, file)).href;
   let createBackend;
   let SQL;
@@ -25,13 +25,13 @@ describe('Wersja na GitHub Pages', () => {
   });
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  it('liczy konto tak samo jak serwer i pamięta dane po ponownym otwarciu', async () => {
+  it('counts the account like the server and remembers data after reopening', async () => {
     const storage = memory();
     const call = createBackend(SQL, storage);
     const today = new Date().toLocaleDateString('sv');
     assert.equal((await call('POST', '/api/account', { balance: 1000 })).status, 200);
-    await call('POST', '/api/bills', { name: 'Sklep', amount: 100, frequency: 'once', due_date: today });
-    await call('POST', '/api/debts/split', { payer_name: 'Ja', total_amount: 100, title: 'Obiad', people: 'Łukasz, Ola', include_payer: true });
+    await call('POST', '/api/bills', { name: 'Shop', amount: 100, frequency: 'once', due_date: today });
+    await call('POST', '/api/debts/split', { payer_name: 'Me', total_amount: 100, title: 'Lunch', people: 'Łukasz, Ola', include_payer: true });
     assert.equal((await call('GET', '/api/all-data')).data.account.balance, 800);
 
     const reopened = createBackend(SQL, storage);
@@ -40,7 +40,7 @@ describe('Wersja na GitHub Pages', () => {
     assert.equal(data.bills.length, 2);
   });
 
-  it('nie nadpisuje zmian z drugiej karty', async () => {
+  it('does not overwrite changes from another tab', async () => {
     const storage = memory();
     const [first, second] = [createBackend(SQL, storage), createBackend(SQL, storage)];
     await first('POST', '/api/goals', { name: 'A', target_amount: 10 });
@@ -48,15 +48,15 @@ describe('Wersja na GitHub Pages', () => {
     assert.equal((await first('GET', '/api/goals')).data.length, 2);
   });
 
-  it('zwraca te same błędy co serwer i cofa nieudane zmiany', async () => {
+  it('returns the same errors as the server and rolls back failed changes', async () => {
     const call = createBackend(SQL, memory());
     const res = await call('POST', '/api/transactions', { type: 'withdraw', amount: 5 });
     assert.equal(res.status, 400);
-    assert.match(res.data.error, /masz tylko 0\.00 zł/);
-    assert.equal((await call('GET', '/api/nie-ma')).status, 404);
+    assert.match(res.data.error, /only have 0\.00 zł/);
+    assert.equal((await call('GET', '/api/missing')).status, 404);
   });
 
-  it('wczytuje dane demo', async () => {
+  it('loads demo data', async () => {
     const { addDemoData } = await import(url('js/demo.js'));
     const call = createBackend(SQL, memory());
     await addDemoData(call);

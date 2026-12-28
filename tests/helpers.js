@@ -1,10 +1,10 @@
-// Uruchamia prawdziwy serwer na pustej bazie w katalogu tymczasowym.
+// Starts the real server on an empty database in a temporary directory.
 const { before, after } = require('node:test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skarbonka-test-'));
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'myBudget-test-'));
 process.env.DATA_DIR = dataDir;
 delete process.env.APP_PASSWORD;
 
@@ -30,7 +30,7 @@ async function reqJson(pathname, { method = 'GET', body, headers = {}, cookie = 
   const res = await fetch(address.url + pathname, {
     method,
     headers: {
-      ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-Requested-With': 'Skarbonka' } : {}),
+      ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-Requested-With': 'myBudget' } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
       ...headers
     },

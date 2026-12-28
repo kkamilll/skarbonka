@@ -1,5 +1,5 @@
-const { db, BUDGET_KEYS, migrateIncome, getSettingsMap, runInTransaction } = require('../db');
-const { MAX_AMOUNT, ALLOWED_CURRENCIES, localDateISO, generateId, sanitizeId, parseMoney, parseDate } = require('../utils');
+const { db, BUDGET_KEYS, OLD_TITLES, migrateIncome, translateOldData, getSettingsMap, runInTransaction } = require('../db');
+const { MAX_AMOUNT, ALLOWED_CURRENCIES, localDateISO, generateId, sanitizeId, parseMoney, parseDate, sanitizePersonName } = require('../utils');
 const { selectAllBills, insertBill, updateBill, sanitizeBillInput } = require('./bills');
 const { selectAllTransactions, selectAllGoals } = require('./piggy');
 const { getAccount, setAccount, accountView } = require('../account');
@@ -24,7 +24,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
   if (req.method === 'POST' && pathname === '/api/account') {
     const { balance } = await readBody(req);
     const num = Number(String(balance ?? '').trim().replace(',', '.') || NaN);
-    if (!Number.isFinite(num) || Math.abs(num) > MAX_AMOUNT) return sendJson(res, 400, { error: 'Wpisz stan konta.' });
+    if (!Number.isFinite(num) || Math.abs(num) > MAX_AMOUNT) return sendJson(res, 400, { error: 'Enter your account balance.' });
     setAccount(Math.round(num * 100) / 100);
     return sendJson(res, 200, { success: true });
   }
@@ -35,7 +35,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
       if (!BUDGET_KEYS.includes(key)) continue;
       const num = parseMoney(value, true);
       if (num === null) {
-        return sendJson(res, 400, { error: 'Wartości budżetu muszą być prawidłowymi liczbami (>= 0).' });
+        return sendJson(res, 400, { error: 'Budget values must be valid numbers (>= 0).' });
       }
       upsertSetting.run(key, String(num));
     }
@@ -46,7 +46,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
     const debts = db.prepare('SELECT * FROM debts ORDER BY id ASC').all();
     const payments = db.prepare('SELECT * FROM payments ORDER BY id ASC').all();
     return sendJson(res, 200, {
-      app: 'Skarbonka',
+      app: 'myBudget',
       version: '4.0',
       exported_at: new Date().toISOString(),
       transactions: selectAllTransactions.all(),
@@ -96,11 +96,11 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
         }
         return count;
       });
-      return sendJson(res, 200, { success: true, message: `Zaimportowano ${imported} opłat.` });
+      return sendJson(res, 200, { success: true, message: `Imported bills: ${imported}.` });
     }
 
     if (!payload || typeof payload !== 'object') {
-      return sendJson(res, 400, { error: 'Nieprawidłowy format pliku kopii zapasowej.' });
+      return sendJson(res, 400, { error: 'Invalid backup file format.' });
     }
 
     const counts = runInTransaction(() => {
@@ -136,7 +136,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
           const id = sanitizeId(tx.id, 'tx');
           const type = tx.type === 'withdraw' ? 'withdraw' : 'deposit';
           const note = String(tx.note || '').trim().substring(0, 100);
-          const cat = String(tx.category || 'Inne').trim().substring(0, 50) || 'Inne';
+          const cat = String(tx.category || 'Other').trim().substring(0, 50) || 'Other';
           const ts = Number.isFinite(Number(tx.timestamp)) ? Number(tx.timestamp) : Date.now();
           insTx.run(id, type, amt, note, cat, ts, tx.goal_id ? sanitizeId(tx.goal_id, 'goal') : null);
         }
@@ -158,7 +158,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
           const target = parseMoney(g.target_amount);
           if (!target) continue;
           const id = sanitizeId(g.id, 'goal');
-          const name = String(g.name || 'Cel').trim().substring(0, 100) || 'Cel';
+          const name = String(g.name || 'Goal').trim().substring(0, 100) || 'Goal';
           const icon = String(g.icon || '🎯').trim().substring(0, 8) || '🎯';
           const cur = parseMoney(g.current_amount, true) ?? 0;
           const createdAt = Number.isFinite(Number(g.created_at)) ? Number(g.created_at) : Date.now();
@@ -180,12 +180,13 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
 
         for (const d of payload.debts.slice(0, 5000)) {
           if (!d || typeof d !== 'object') continue;
-          const debtor = String(d.debtor_name || '').trim().substring(0, 60);
-          const creditor = String(d.creditor_name || '').trim().substring(0, 60);
+          const debtor = sanitizePersonName(d.debtor_name);
+          const creditor = sanitizePersonName(d.creditor_name);
           const amount = parseMoney(d.amount);
           if (!debtor || !creditor || !amount) continue;
           const rem = Math.min(amount, parseMoney(d.remaining_amount, true) ?? amount);
-          const title = String(d.title || 'Rozliczenie').trim().substring(0, 150) || 'Rozliczenie';
+          const rawTitle = String(d.title || '').trim().substring(0, 150) || 'Debt';
+          const title = OLD_TITLES[rawTitle] ?? rawTitle;
           const curr = ALLOWED_CURRENCIES.includes(String(d.currency || '').toUpperCase())
             ? String(d.currency).toUpperCase()
             : 'PLN';
@@ -226,7 +227,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
             const pDate = typeof p.payment_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.payment_date)
               ? p.payment_date
               : localDateISO();
-            const note = String(p.note || 'Spłata').trim().substring(0, 100);
+            const note = String(p.note || 'Repayment').trim().substring(0, 100);
             insPay.run(mappedDebtId, amt, pDate, note, typeof p.created_at === 'string' ? p.created_at.substring(0, 32) : `${pDate} 12:00:00`);
           }
         }
@@ -234,19 +235,20 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
 
       if (payload.settings && typeof payload.settings === 'object') {
         for (const [k, v] of Object.entries(payload.settings)) {
-          if (!BUDGET_KEYS.includes(k) && k !== 'monthly_income') continue; // monthly_income: kopie z wersji 3
+          if (!BUDGET_KEYS.includes(k) && k !== 'monthly_income') continue; // monthly_income: backups from version 3
           const num = parseMoney(v, true);
           if (num !== null) upsertSetting.run(k, String(num));
         }
       }
 
       migrateIncome();
+      translateOldData();
 
       if (Array.isArray(payload.postings)) {
         const insPosting = db.prepare('INSERT OR REPLACE INTO postings (bill_id, period, name, amount, date, created_at) VALUES (?, ?, ?, ?, ?, ?)');
         for (const p of payload.postings.slice(0, 20000)) {
           if (!p || !/^\d{4}(-\d{2})?$/.test(p.period) || !parseDate(p.date) || !Number.isFinite(p.amount) || !Number.isFinite(p.created_at)) continue;
-          insPosting.run(sanitizeId(p.bill_id, 'bill'), p.period, String(p.name || 'Opłata').substring(0, 120), p.amount, p.date, p.created_at);
+          insPosting.run(sanitizeId(p.bill_id, 'bill'), p.period, String(p.name || 'Bill').substring(0, 120), p.amount, p.date, p.created_at);
         }
       }
       if (Number.isFinite(payload.account?.start) && payload.account.since > 0) setAccount(payload.account.start, payload.account.since);
@@ -256,7 +258,7 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
 
     return sendJson(res, 200, {
       success: true,
-      message: `Przywrócono dane (opłaty: ${counts.countBills}, cele: ${counts.countGoals}, rozliczenia: ${counts.countDebts}).`
+      message: `Data restored (bills: ${counts.countBills}, goals: ${counts.countGoals}, debts: ${counts.countDebts}).`
     });
   }
 

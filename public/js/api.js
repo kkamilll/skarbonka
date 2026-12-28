@@ -16,12 +16,12 @@ export async function api(url, method = 'GET', body) {
   try {
     res = await request(url, {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'Skarbonka' },
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'myBudget' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
   } catch (err) {
     if (state.auth.inBrowser) throw err;
-    throw new Error('Brak połączenia. Sprawdź, czy aplikacja jest uruchomiona w terminalu.');
+    throw new Error('No connection. Check that the app is running in the terminal.');
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -29,7 +29,7 @@ export async function api(url, method = 'GET', body) {
       state.auth = { ...state.auth, authenticated: false, lockedRemoteWithoutPassword: data.lockedRemoteWithoutPassword };
       showLock();
     }
-    throw new Error(data.error || `Błąd serwera (${res.status})`);
+    throw new Error(data.error || `Server error (${res.status})`);
   }
   return data;
 }

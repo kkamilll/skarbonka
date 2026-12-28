@@ -49,7 +49,7 @@ function readBody(req, maxBytes = 1_000_000) {
       if (totalBytes > maxBytes) {
         aborted = true;
         req.destroy();
-        reject(new HttpError(413, 'Przesłane dane przekraczają dozwolony rozmiar.'));
+        reject(new HttpError(413, 'The request is too large.'));
         return;
       }
       chunks.push(chunk);
@@ -62,7 +62,7 @@ function readBody(req, maxBytes = 1_000_000) {
       try {
         resolve(JSON.parse(raw) ?? {});
       } catch {
-        reject(new HttpError(400, 'Nieprawidłowy format JSON.'));
+        reject(new HttpError(400, 'Invalid JSON.'));
       }
     });
 
@@ -74,7 +74,7 @@ function readBody(req, maxBytes = 1_000_000) {
 
 function verifyCsrf(req) {
   if (req.method === 'GET' || req.method === 'HEAD') return true;
-  if (req.headers['x-requested-with'] !== 'Skarbonka') return false;
+  if (req.headers['x-requested-with'] !== 'myBudget') return false;
 
   const origin = req.headers.origin;
   if (origin) {
@@ -97,7 +97,7 @@ function createApp() {
       url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     } catch {
       res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('400 Nieprawidłowy adres URL');
+      res.end('400 Invalid URL');
       return;
     }
 
@@ -105,11 +105,11 @@ function createApp() {
 
     if (pathname.startsWith('/api/')) {
       if (req.method === 'GET' && pathname === '/api/health') {
-        return sendJson(res, 200, { status: 'ok', app: 'Skarbonka', version });
+        return sendJson(res, 200, { status: 'ok', app: 'myBudget', version });
       }
 
       if (!verifyCsrf(req)) {
-        return sendJson(res, 403, { error: 'Odrzucono żądanie (ochrona CSRF).' });
+        return sendJson(res, 403, { error: 'Request rejected (CSRF protection).' });
       }
 
       try {
@@ -119,8 +119,8 @@ function createApp() {
         if (!authState.authenticated) {
           return sendJson(res, authState.lockedRemoteWithoutPassword ? 403 : 401, {
             error: authState.lockedRemoteWithoutPassword
-              ? 'Dostęp zablokowany: ustaw zmienną środowiskową APP_PASSWORD na serwerze.'
-              : 'Wymagane zalogowanie.',
+              ? 'Access blocked: set the APP_PASSWORD environment variable on the server.'
+              : 'Login required.',
             requiresAuth: true,
             lockedRemoteWithoutPassword: authState.lockedRemoteWithoutPassword
           });
@@ -131,8 +131,8 @@ function createApp() {
         if (err instanceof HttpError) {
           return sendJson(res, err.status, { error: err.message });
         }
-        console.error('Błąd API:', err);
-        return sendJson(res, 500, { error: 'Wewnętrzny błąd serwera.' });
+        console.error('API error:', err);
+        return sendJson(res, 500, { error: 'Internal server error.' });
       }
     }
 
@@ -141,13 +141,13 @@ function createApp() {
       decodedPath = decodeURIComponent(pathname);
     } catch {
       res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('400 Nieprawidłowy adres URL');
+      res.end('400 Invalid URL');
       return;
     }
 
     if (decodedPath.includes('\0')) {
       res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('400 Nieprawidłowy adres URL');
+      res.end('400 Invalid URL');
       return;
     }
 
@@ -156,7 +156,7 @@ function createApp() {
 
     if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {
       res.writeHead(403, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('403 Dostęp zabroniony');
+      res.end('403 Forbidden');
       return;
     }
 
@@ -165,7 +165,7 @@ function createApp() {
         filePath = path.join(PUBLIC_DIR, 'index.html');
       } else {
         res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('404 Nie znaleziono pliku');
+        res.end('404 File not found');
         return;
       }
     }
@@ -176,7 +176,7 @@ function createApp() {
     fs.readFile(filePath, (err, content) => {
       if (err) {
         res.writeHead(404, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('404 Nie znaleziono');
+        res.end('404 Not found');
       } else {
         res.writeHead(200, {
           ...SECURITY_HEADERS,

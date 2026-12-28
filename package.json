@@ -1,13 +1,13 @@
 {
-  "name": "skarbonka",
-  "version": "5.0.0",
+  "name": "mybudget",
+  "version": "5.1.0",
   "private": true,
-  "description": "Skarbonka - domowe finanse: wpływy, wydatki, oszczędności i rozliczenia (Node.js + SQLite, zero zależności)",
+  "description": "myBudget - home finances: income, expenses, savings and debts (Node.js + SQLite, zero dependencies)",
   "author": "kkamilll (https://github.com/kkamilll)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kkamilll/skarbonka.git"
+    "url": "git+https://github.com/kkamilll/myBudget.git"
   },
   "main": "server/index.js",
   "engines": {

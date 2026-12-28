@@ -1,75 +1,79 @@
-# Skarbonka
+# myBudget
 
-[![CI](https://github.com/kkamilll/skarbonka/actions/workflows/ci.yml/badge.svg)](https://github.com/kkamilll/skarbonka/actions/workflows/ci.yml)
+[![CI](https://github.com/kkamilll/myBudget/actions/workflows/ci.yml/badge.svg)](https://github.com/kkamilll/myBudget/actions/workflows/ci.yml)
 
-Aplikacja do domowych finansów. Pokazuje, ile masz na koncie, ile z tego możesz wydać do końca miesiąca i kto komu wisi.
+A simple home budget app. See how much you have, how much you can still spend this month, and who owes whom.
 
-**[Demo z przykładowymi danymi](https://kkamilll.github.io/skarbonka/?demo)** · [Otwórz aplikację](https://kkamilll.github.io/skarbonka/)
+**[Try the demo](https://kkamilll.github.io/myBudget/?demo)** · **[Open the app](https://kkamilll.github.io/myBudget/)** (data is saved only in your browser)
 
-![Ekran główny](docs/screenshot.png)
+![Month view](docs/screenshot.png)
 
-## Funkcje
+## Features
 
-- Jedno konto: wpływy, wydatki, oszczędności i długi zmieniają ten sam stan.
-- Wpisy jednorazowe, comiesięczne i roczne. Subskrypcje i wypłata księgują się same.
-- Plan miesiąca i podział wydatków na kategorie.
-- Cele oszczędnościowe z wyliczoną kwotą na miesiąc.
-- Długi i podział rachunku co do grosza.
-- Kopia danych (JSON) i eksport wydatków (CSV).
+- **Account:** income, expenses, savings and debts in one balance
+- **Recurring entries:** monthly and yearly bills, with salary and subscriptions added automatically
+- **Plan:** how much is left to spend per day until the end of the month
+- **Savings:** goals with the amount to put aside each month
+- **Debts:** who owes whom, and bill splitting
+- **Comfort:** JSON backup and restore, CSV export, light and dark theme, mobile layout
 
-## Uruchomienie
+The account is in Polish złoty (PLN). Debts can also be in other currencies.
 
-Wymaga [Node.js](https://nodejs.org) 22.13 lub nowszego. Nie trzeba niczego instalować.
+## Getting started
+
+Requires [Node.js](https://nodejs.org) 22.13 or newer. There is nothing to install.
 
 ```bash
-git clone https://github.com/kkamilll/skarbonka.git
-cd skarbonka
-npm run start:open
+git clone https://github.com/kkamilll/myBudget.git
+cd myBudget
+npm run start:open    # http://localhost:3000
 ```
 
-W Windows wystarczy dwuklik na `Uruchom Skarbonke.bat`. Port, hasło i katalog danych można ustawić w pliku `.env` (wzór: `.env.example`).
+On Windows you can also double-click `Start myBudget.bat`.
 
-## Gdzie są dane
+## Where data is stored
 
-| Wersja | Baza danych |
+| Version | Storage |
 | --- | --- |
-| Lokalna | plik SQLite w `data/`, kopia robi się raz dziennie |
-| GitHub Pages | SQLite w przeglądarce (WebAssembly + IndexedDB), nic nie jest wysyłane |
+| Local or on a server | SQLite file in `data/`, copied to `data/backups/` on start, once a day |
+| GitHub Pages | This browser only (SQLite in IndexedDB), nothing is sent anywhere |
 
-Obie wersje używają tego samego kodu. Dane między nimi przenosi się przez kopię w Ustawieniach.
+Use the backup in Settings to move data between them.
 
-**Rejestracja nie jest potrzebna.** Każdy ma dane tylko u siebie, więc nie ma wspólnego serwera, na którym trzeba by rozdzielać użytkowników. Wersję lokalną można zabezpieczyć hasłem w Ustawieniach.
+## Configuration
 
-## Rozwój
+These apply to the server version. Set them as environment variables or in a `.env` file (see [`.env.example`](.env.example)).
 
-```bash
-npm install     # sql.js, potrzebne tylko do testów i wersji na Pages
-npm test
-npm run build   # wersja statyczna w dist/
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `HOST` | `127.0.0.1`, or `0.0.0.0` when `PORT` or `APP_PASSWORD` is set | Interface the server listens on |
+| `APP_PASSWORD` | none | Access password; without it you can set one in Settings |
+| `TRUST_PROXY` | off | Set to `1` only when running behind a reverse proxy |
+| `DATA_DIR` | `./data` | Directory for the database and its backups |
+
+## Deployment
+
+Set a strong `APP_PASSWORD` (without one, remote access is blocked), point `DATA_DIR` to persistent storage and serve the app over HTTPS. Behind a reverse proxy, also set `TRUST_PROXY=1`. Health check: `GET /api/health`.
+
+## Security
+
+Passwords set in the app are hashed with scrypt, sessions use HttpOnly cookies and login attempts are limited. Requests that change data are origin checked, and a Content Security Policy is enforced.
+
+## Architecture
+
+Node.js, SQLite, frontend in plain JavaScript. The GitHub Pages version runs the same server code in the browser.
+
+```
+server/   API and logic
+public/   interface
+web/      browser version of the database and API
+scripts/  build for GitHub Pages
+tests/    API, security and unit tests
 ```
 
-```
-server/   API i logika (Node.js, node:sqlite, bez zależności)
-public/   interfejs (HTML, CSS, JavaScript, bez frameworka)
-web/      uruchamianie kodu serwera w przeglądarce
-scripts/  budowanie wersji na GitHub Pages
-tests/    testy (node:test)
-```
+Run `npm install` once, then `npm test` or `npm run build` (static version in `dist/`). Every push to `main` runs the tests and publishes the page. Planned work is listed in [TODO.md](TODO.md).
 
-Każdy push do `main` uruchamia testy i publikuje stronę.
+## Author and license
 
-## Plany rozwoju
-
-- [ ] Opcjonalne konto z logowaniem i bazą w chmurze (np. Supabase), żeby mieć te same dane na telefonie i komputerze
-- [ ] Import historii z banku (CSV)
-- [ ] Limity wydatków dla kategorii
-- [ ] Wykres wydatków z kolejnych miesięcy
-- [ ] Instalacja na telefonie i praca bez internetu (PWA)
-
-## Autor
-
-[kkamilll](https://github.com/kkamilll)
-
-## Licencja
-
-[MIT](LICENSE)
+[Kamil](https://github.com/kkamilll). Released under the [MIT](LICENSE) license.

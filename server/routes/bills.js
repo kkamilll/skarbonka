@@ -45,7 +45,7 @@ function sanitizePaidMonths(raw) {
 }
 
 function sanitizeBillInput(data) {
-  const name = String(data.name || data.title || 'Nowa opłata').trim().substring(0, 120) || 'Nowa opłata';
+  const name = String(data.name || data.title || 'New bill').trim().substring(0, 120) || 'New bill';
   const amount = parseMoney(data.amount, true) ?? 0;
   const category = normalizeCategory(data.category);
   const frequency = ['once', 'monthly', 'yearly'].includes(data.frequency) ? data.frequency : 'monthly';
@@ -111,7 +111,7 @@ async function handleBillRoutes(req, res, pathname, helpers) {
     const id = generateId('bill');
     const b = sanitizeBillInput(data);
     if (b.amount <= 0) {
-      return sendJson(res, 400, { error: 'Kwota musi być większa od zera.' });
+      return sendJson(res, 400, { error: 'The amount must be greater than zero.' });
     }
     const created_at = Date.now();
 
@@ -125,7 +125,7 @@ async function handleBillRoutes(req, res, pathname, helpers) {
     const payload = await readBody(req);
     const now = new Date();
     const row = db.prepare('SELECT * FROM bills WHERE id = ?').get(id);
-    if (!row) return sendJson(res, 404, { error: 'Nie znaleziono opłaty.' });
+    if (!row) return sendJson(res, 404, { error: 'Bill not found.' });
 
     const rawPeriod = typeof payload.month === 'string' && /^\d{4}(-\d{2})?$/.test(payload.month)
       ? payload.month
@@ -154,7 +154,7 @@ async function handleBillRoutes(req, res, pathname, helpers) {
   if (req.method === 'PUT' && pathname.startsWith('/api/bills/')) {
     const id = safeDecode(pathname.replace('/api/bills/', ''));
     const existing = db.prepare('SELECT * FROM bills WHERE id = ?').get(id);
-    if (!existing) return sendJson(res, 404, { error: 'Nie znaleziono opłaty.' });
+    if (!existing) return sendJson(res, 404, { error: 'Bill not found.' });
 
     const data = await readBody(req);
     const b = sanitizeBillInput({
@@ -163,7 +163,7 @@ async function handleBillRoutes(req, res, pathname, helpers) {
       paid_months: data.paid_months !== undefined ? data.paid_months : existing.paid_months
     });
     if (b.amount <= 0) {
-      return sendJson(res, 400, { error: 'Kwota musi być większa od zera.' });
+      return sendJson(res, 400, { error: 'The amount must be greater than zero.' });
     }
 
     updateBill(id, b);

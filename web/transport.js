@@ -1,4 +1,4 @@
-// Wersja na GitHub Pages: zamiast serwera SQLite w przeglądarce, zapisywany w IndexedDB tej przeglądarki.
+// GitHub Pages version: instead of a server, SQLite in the browser, saved in its IndexedDB.
 import { createBackend } from './backend.js';
 import { addDemoData } from './demo.js';
 
@@ -9,7 +9,7 @@ function loadScript(src) {
     const el = document.createElement('script');
     el.src = src;
     el.onload = resolve;
-    el.onerror = () => reject(new Error('Nie udało się wczytać bazy danych. Odśwież stronę.'));
+    el.onerror = () => reject(new Error('Could not load the database. Reload the page.'));
     document.head.append(el);
   });
 }
@@ -24,6 +24,7 @@ async function openStorage() {
     let record = null;
     return { read: async () => record, write: async r => { record = r; } };
   }
+  // The database keeps its old name so that data already saved in browsers is not lost.
   const open = indexedDB.open('skarbonka', 1);
   open.onupgradeneeded = () => open.result.createObjectStore('files');
   const idb = await done(open);

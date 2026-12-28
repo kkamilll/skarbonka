@@ -73,7 +73,9 @@ function validateCurrency(curr) {
 
 function sanitizePersonName(name) {
   if (typeof name !== 'string') return '';
-  return name.trim().replace(/\s+/g, ' ').substring(0, 60);
+  const clean = name.trim().replace(/\s+/g, ' ').substring(0, 60);
+  // The Polish version called the user "Ja".
+  return clean.toLowerCase() === 'ja' ? 'Me' : clean;
 }
 
 module.exports = {

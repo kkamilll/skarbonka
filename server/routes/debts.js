@@ -3,7 +3,7 @@ const { localDateISO, parseMoney, validateCurrency, sanitizePersonName, generate
 const { insertBill, sanitizeBillInput } = require('./bills');
 const { isMe } = require('../account');
 
-// Unikalne osoby bez rozróżniania wielkości liter (zostaje pierwsza użyta pisownia).
+// Unique people, ignoring case (the first spelling used is kept).
 function listPeople() {
   const rows = db.prepare(`
     SELECT id, debtor_name AS name FROM debts
@@ -45,11 +45,11 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
     const curr = validateCurrency(body.currency);
     const titleText = typeof body.title === 'string' && body.title.trim()
       ? body.title.trim().substring(0, 150)
-      : 'Podział rachunku';
+      : 'Split bill';
     const includePayer = Boolean(body.include_payer);
 
-    if (!payer) return sendJson(res, 400, { error: 'Podaj osobę, która wyłożyła kwotę.' });
-    if (!parsedTotal) return sendJson(res, 400, { error: 'Kwota rachunku musi być większa od zera.' });
+    if (!payer) return sendJson(res, 400, { error: 'Enter the person who paid.' });
+    if (!parsedTotal) return sendJson(res, 400, { error: 'The bill total must be greater than zero.' });
 
     let participants = [];
     if (Array.isArray(body.people)) {
@@ -68,21 +68,21 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
 
     const cleanParticipants = Array.from(uniqueMap.values());
     if (cleanParticipants.length === 0) {
-      return sendJson(res, 400, { error: 'Dodaj co najmniej jedną inną osobę do zrzutki.' });
+      return sendJson(res, 400, { error: 'Add at least one other person to the split.' });
     }
     if (cleanParticipants.length > 50) {
-      return sendJson(res, 400, { error: 'Maksymalna liczba uczestników zrzutki to 50.' });
+      return sendJson(res, 400, { error: 'A bill can be split between at most 50 people.' });
     }
 
     const divisor = includePayer ? (cleanParticipants.length + 1) : cleanParticipants.length;
-    // Liczymy w groszach. Resztę z dzielenia pokrywa płacący (gdy jest wliczony),
-    // a w przeciwnym razie rozkładamy ją po groszu na kolejne osoby.
+    // Count in cents. The payer covers the remainder (when included),
+    // otherwise it is spread one cent at a time over the others.
     const totalCents = Math.round(parsedTotal * 100);
     const baseCents = Math.floor(totalCents / divisor);
     const extraCents = includePayer ? 0 : totalCents - baseCents * divisor;
     const amountPerPerson = baseCents / 100;
     if (amountPerPerson <= 0) {
-      return sendJson(res, 400, { error: 'Kwota na osobę po podziale jest zbyt mała.' });
+      return sendJson(res, 400, { error: 'The amount per person is too small.' });
     }
 
     const createdDebts = runInTransaction(() => {
@@ -99,7 +99,7 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
         out.push(selectStmt.get(info.lastInsertRowid));
       }
 
-      // Moja część to zwykły wydatek. Gdy zapłacił ktoś inny, z konta zejdzie dopiero przy oddawaniu.
+      // My share is an ordinary expense. If someone else paid, it leaves the account only when I pay them back.
       const others = out.filter(d => !isMe(d.debtor_name));
       const mine = isMe(payer)
         ? (includePayer ? totalCents - out.reduce((s, d) => s + Math.round(d.amount * 100), 0) : 0)
@@ -113,7 +113,7 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
     });
 
     return sendJson(res, 201, {
-      message: `Podzielono na ${cleanParticipants.length} osób (po ${amountPerPerson.toFixed(2)} ${curr})`,
+      message: `Split between ${cleanParticipants.length} people (${amountPerPerson.toFixed(2)} ${curr} each)`,
       amountPerPerson,
       currency: curr,
       debts: createdDebts
@@ -128,15 +128,15 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
     const curr = validateCurrency(body.currency);
     const titleText = typeof body.title === 'string' && body.title.trim()
       ? body.title.trim().substring(0, 150)
-      : 'Rozliczenie';
+      : 'Debt';
 
-    if (!debtor) return sendJson(res, 400, { error: 'Podaj imię osoby, która wisi.' });
-    if (!creditor) return sendJson(res, 400, { error: 'Podaj imię osoby, której należy oddać.' });
+    if (!debtor) return sendJson(res, 400, { error: 'Enter the name of the person who owes.' });
+    if (!creditor) return sendJson(res, 400, { error: 'Enter the name of the person who is owed.' });
     if (debtor.toLowerCase() === creditor.toLowerCase()) {
-      return sendJson(res, 400, { error: 'Dłużnik i wierzyciel nie mogą być tą samą osobą.' });
+      return sendJson(res, 400, { error: 'The debtor and the creditor cannot be the same person.' });
     }
     if (!parsedAmount) {
-      return sendJson(res, 400, { error: 'Kwota musi być większa od zera.' });
+      return sendJson(res, 400, { error: 'The amount must be greater than zero.' });
     }
 
     const info = db.prepare(`
@@ -152,7 +152,7 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
   if (req.method === 'PUT' && editDebtMatch) {
     const debtId = parseInt(editDebtMatch[1], 10);
     const existing = db.prepare('SELECT * FROM debts WHERE id = ?').get(debtId);
-    if (!existing) return sendJson(res, 404, { error: 'Nie znaleziono rozliczenia.' });
+    if (!existing) return sendJson(res, 404, { error: 'Debt not found.' });
 
     const body = await readBody(req);
     const debtor = sanitizePersonName(body.debtor_name ?? existing.debtor_name);
@@ -164,13 +164,13 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
       : existing.title;
 
     if (!debtor || !creditor) {
-      return sendJson(res, 400, { error: 'Podaj imiona obu stron rozliczenia.' });
+      return sendJson(res, 400, { error: 'Enter the names of both people.' });
     }
     if (debtor.toLowerCase() === creditor.toLowerCase()) {
-      return sendJson(res, 400, { error: 'Dłużnik i wierzyciel nie mogą być tą samą osobą.' });
+      return sendJson(res, 400, { error: 'The debtor and the creditor cannot be the same person.' });
     }
     if (!parsedAmount) {
-      return sendJson(res, 400, { error: 'Kwota musi być większa od zera.' });
+      return sendJson(res, 400, { error: 'The amount must be greater than zero.' });
     }
 
     const updated = runInTransaction(() => {
@@ -200,21 +200,21 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
     const debtId = parseInt(payMatch[1], 10);
     const body = await readBody(req);
     const debt = db.prepare('SELECT * FROM debts WHERE id = ?').get(debtId);
-    if (!debt) return sendJson(res, 404, { error: 'Nie znaleziono rozliczenia.' });
+    if (!debt) return sendJson(res, 404, { error: 'Debt not found.' });
     if (debt.status === 'SETTLED' || debt.remaining_amount <= 0.001) {
-      return sendJson(res, 400, { error: 'To rozliczenie jest już spłacone.' });
+      return sendJson(res, 400, { error: 'This debt is already repaid.' });
     }
 
     const payAmount = parseMoney(body.amount);
-    if (!payAmount) return sendJson(res, 400, { error: 'Wprowadź prawidłową kwotę wpłaty.' });
+    if (!payAmount) return sendJson(res, 400, { error: 'Enter a valid repayment amount.' });
     if (payAmount > debt.remaining_amount + 0.005) {
       return sendJson(res, 400, {
-        error: `Kwota (${payAmount.toFixed(2)}) przekracza pozostały dług (${debt.remaining_amount.toFixed(2)} ${debt.currency || 'PLN'}).`
+        error: `The amount (${payAmount.toFixed(2)}) is more than the remaining debt (${debt.remaining_amount.toFixed(2)} ${debt.currency || 'PLN'}).`
       });
     }
 
     const payDate = localDateISO();
-    const noteText = typeof body.note === 'string' && body.note.trim() ? body.note.trim().substring(0, 100) : 'Spłata';
+    const noteText = typeof body.note === 'string' && body.note.trim() ? body.note.trim().substring(0, 100) : 'Repayment';
 
     const { newRemaining, newStatus } = runInTransaction(() => {
       db.prepare('INSERT INTO payments (debt_id, amount, payment_date, note) VALUES (?, ?, ?, ?)').run(debtId, payAmount, payDate, noteText);
@@ -224,17 +224,17 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
       return { newRemaining: rem, newStatus: st };
     });
 
-    return sendJson(res, 200, { message: 'Zarejestrowano spłatę', newRemaining, newStatus, amountPaid: payAmount });
+    return sendJson(res, 200, { message: 'Repayment saved', newRemaining, newStatus, amountPaid: payAmount });
   }
 
   const undoMatch = pathname.match(/^\/api\/debts\/payments\/(\d+)$/);
   if (req.method === 'DELETE' && undoMatch) {
     const paymentId = parseInt(undoMatch[1], 10);
     const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(paymentId);
-    if (!payment) return sendJson(res, 404, { error: 'Nie znaleziono wpłaty.' });
+    if (!payment) return sendJson(res, 404, { error: 'Repayment not found.' });
 
     const debt = db.prepare('SELECT * FROM debts WHERE id = ?').get(payment.debt_id);
-    if (!debt) return sendJson(res, 404, { error: 'Powiązane rozliczenie nie istnieje.' });
+    if (!debt) return sendJson(res, 404, { error: 'The related debt does not exist.' });
 
     const { newRemaining, newStatus } = runInTransaction(() => {
       db.prepare('DELETE FROM payments WHERE id = ?').run(paymentId);
@@ -248,20 +248,20 @@ async function handleDebtRoutes(req, res, pathname, helpers) {
       return { newRemaining: rem, newStatus: st };
     });
 
-    return sendJson(res, 200, { message: 'Cofnięto wpłatę.', newRemaining, newStatus });
+    return sendJson(res, 200, { message: 'Repayment undone.', newRemaining, newStatus });
   }
 
   const deleteDebtMatch = pathname.match(/^\/api\/debts\/(\d+)$/);
   if (req.method === 'DELETE' && deleteDebtMatch) {
     const debtId = parseInt(deleteDebtMatch[1], 10);
     const debt = db.prepare('SELECT * FROM debts WHERE id = ?').get(debtId);
-    if (!debt) return sendJson(res, 404, { error: 'Nie znaleziono rozliczenia.' });
+    if (!debt) return sendJson(res, 404, { error: 'Debt not found.' });
 
     runInTransaction(() => {
       db.prepare('DELETE FROM payments WHERE debt_id = ?').run(debtId);
       db.prepare('DELETE FROM debts WHERE id = ?').run(debtId);
     });
-    return sendJson(res, 200, { message: 'Rozliczenie zostało usunięte.' });
+    return sendJson(res, 200, { message: 'Debt deleted.' });
   }
 
   return false;

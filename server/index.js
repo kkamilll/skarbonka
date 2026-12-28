@@ -30,10 +30,10 @@ server.on('listening', () => {
   const appUrl = `http://${displayHost}:${boundPort}`;
 
   console.log('\n=============================================================');
-  console.log('  Skarbonka - uruchomiono serwer');
-  console.log(`  Adres:          ${appUrl} (interfejs: ${BIND_HOST})`);
-  console.log(`  Baza SQLite:    ${DB_PATH}`);
-  console.log(`  Ochrona hasłem: ${process.env.APP_PASSWORD ? 'TAK (APP_PASSWORD)' : 'według ustawień bazy'}`);
+  console.log('  myBudget - server started');
+  console.log(`  Address:         ${appUrl} (interface: ${BIND_HOST})`);
+  console.log(`  SQLite database: ${DB_PATH}`);
+  console.log(`  Password:        ${process.env.APP_PASSWORD ? 'YES (APP_PASSWORD)' : 'as set in the app'}`);
   console.log('=============================================================\n');
 
   if (SHOULD_OPEN) openBrowser(appUrl);
@@ -42,11 +42,11 @@ server.on('listening', () => {
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE' && !EXPLICIT_PORT) {
     const nextPort = currentPort === 3000 ? 8080 : currentPort + 1;
-    console.warn(`Port ${currentPort} jest zajęty - przełączam na port ${nextPort}...`);
+    console.warn(`Port ${currentPort} is in use - switching to port ${nextPort}...`);
     currentPort = nextPort;
     server.listen(currentPort, BIND_HOST);
   } else {
-    console.error('Błąd serwera:', err);
+    console.error('Server error:', err);
     process.exit(1);
   }
 });
@@ -62,16 +62,16 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 async function start() {
-  // Druga kopia aplikacji na tej samej bazie tylko by myliła: pokaż tę, która już działa.
+  // A second copy of the app on the same database would only confuse: show the one already running.
   const url = `http://127.0.0.1:${START_PORT}`;
   const running = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1000) }).then(r => r.json()).catch(() => null);
-  if (running?.app === 'Skarbonka' && running.version === version) {
-    console.log(`Skarbonka już działa: ${url}`);
+  if (running?.app === 'myBudget' && running.version === version) {
+    console.log(`myBudget is already running: ${url}`);
     if (SHOULD_OPEN) openBrowser(url);
     closeDb();
     return;
   }
-  if (['Skarbonka', 'Bilans'].includes(running?.app)) console.warn('Działa jeszcze starsza wersja aplikacji. Zamknij jej okno terminala.');
+  if (['Skarbonka', 'Bilans'].includes(running?.app)) console.warn('An older version of the app is still running. Close its terminal window.');
   backupDaily();
   server.listen(currentPort, BIND_HOST);
 }

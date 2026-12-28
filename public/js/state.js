@@ -1,6 +1,6 @@
-export const CATEGORIES = ['Jedzenie', 'Zakupy', 'Dom i rachunki', 'Internet i telefon', 'Subskrypcje', 'Auto', 'Zdrowie', 'Ubrania', 'Rozrywka', 'Kredyty i ubezpieczenia', 'Inne'];
+export const CATEGORIES = ['Food', 'Shopping', 'Home and bills', 'Internet and phone', 'Subscriptions', 'Car', 'Health', 'Clothes', 'Entertainment', 'Loans and insurance', 'Other'];
 export const CURRENCIES = ['PLN', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'NOK'];
-export const MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const pad = n => String(n).padStart(2, '0');
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
@@ -32,7 +32,7 @@ function paidPeriods(bill) {
   try { return JSON.parse(bill.paid_months || '[]'); } catch { return []; }
 }
 
-// Jedna płatność = rachunek w konkretnym okresie, z terminem i informacją, czy jest załatwiona.
+// One payment = a bill in a specific period, with its due date and whether it is settled.
 function toPayment(bill, month) {
   const [y, m] = month.split('-').map(Number);
   const lastDay = new Date(y, m, 0).getDate();
@@ -45,7 +45,7 @@ function toPayment(bill, month) {
 const byDate = (a, b) => a.date.localeCompare(b.date);
 const isIncome = b => b.kind === 'income';
 const active = b => b.active !== 0;
-// Rachunku nie pokazujemy w miesiącach sprzed jego dodania, chyba że był wtedy opłacony.
+// A bill is hidden in months before it was added, unless it was paid then.
 const existedIn = (b, month) => monthKey(new Date(b.created_at)) <= month || paidPeriods(b).includes(month);
 
 export const monthlyPayments = month => state.bills
@@ -61,17 +61,17 @@ export const monthlyIncomes = month => state.bills
   .filter(b => isIncome(b) && b.frequency === 'monthly' && existedIn(b, month)).map(b => toPayment(b, month)).sort(byDate);
 export const extraIncomes = month => state.bills
   .filter(b => isIncome(b) && b.frequency === 'once' && b.due_date.startsWith(month)).map(b => toPayment(b, month));
-// Termin wpisu już minął w chwili dodawania? Wtedy uznajemy go za załatwiony.
+// Was the due date already past when the entry was added? Then treat it as settled.
 export function passedPeriod(bill) {
   const month = bill.frequency === 'yearly' ? `${new Date().getFullYear()}-${pad(bill.due_month)}` : monthKey();
   const p = toPayment(bill, month);
   return daysUntil(p.date) < 0 ? p.period : null;
 }
 
-// Rachunki z pierwszych dni następnego miesiąca, żeby nie zaskoczyły na jego początku.
+// Bills due in the first days of next month, so they don't come as a surprise.
 export const upcomingPayments = () => monthlyPayments(shiftMonth(monthKey(), 1)).filter(p => !p.paid && daysUntil(p.date) <= 14);
 
-// Ile płatności jest zaległych albo wypada w ciągu 3 dni.
+// How many payments are overdue or due within 3 days.
 export const urgentCount = () => [...monthlyPayments(monthKey()), ...yearlyPayments(monthKey()), ...upcomingPayments()]
   .filter(p => !p.paid && !p.auto && daysUntil(p.date) <= 3).length;
 
@@ -84,14 +84,14 @@ export function plan(month) {
   return { income, living, savings, fixed, reserve, spent, left: living - spent, free: income - fixed - reserve - savings - living };
 }
 
-export const isGoalMoney = t => Boolean(t.goal_id) || t.category === 'Cel';
+export const isGoalMoney = t => Boolean(t.goal_id) || t.category === 'Goal';
 const signed = t => (t.type === 'deposit' ? t.amount : -t.amount);
 export const freeSavings = () => sum(state.transactions.filter(t => !isGoalMoney(t)), signed);
 export const totalSavings = () => freeSavings() + sum(state.goals, g => g.current_amount);
 export const savedIn = month => sum(
-  state.transactions.filter(t => t.category !== 'Przeniesienie' && monthKey(new Date(t.timestamp)) === month), signed);
+  state.transactions.filter(t => t.category !== 'Transfer' && monthKey(new Date(t.timestamp)) === month), signed);
 
-// Saldo z mojej perspektywy, osobno dla każdej waluty: { PLN: 50, EUR: -10 }
+// Balance from my point of view, separately for each currency: { PLN: 50, EUR: -10 }
 export function debtTotals(debts) {
   const out = {};
   for (const d of debts) {

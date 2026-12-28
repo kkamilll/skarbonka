@@ -13,7 +13,7 @@ function render() {
   $$('nav button').forEach(b => (b.dataset.tab === state.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   const urgent = urgentCount();
   $('#due-count').textContent = urgent;
-  $('#due-count').title = 'Zaległe albo płatne w ciągu 3 dni';
+  $('#due-count').title = 'Overdue or due within 3 days';
   $('#due-count').hidden = !urgent;
   $('#month-nav').hidden = !TABS_WITH_MONTH.includes(state.tab);
   $('#month-name').textContent = monthLabel(state.month);
@@ -37,7 +37,7 @@ const debt = id => state.debts.find(d => d.id === Number(id));
 const enc = encodeURIComponent;
 const options = (list, label = x => x, value = x => x) => list.map(x => `<option value="${esc(value(x))}">${esc(label(x))}</option>`).join('');
 
-// Pokazuje tylko pola pasujące do wybranej opcji i tylko one są wtedy wymagane.
+// Shows only the fields that match the chosen option, and only those are required.
 function showOnly(form, key, visible) {
   $$(`[data-only="${key}"]`, form).forEach(el => {
     el.hidden = !visible;
@@ -55,13 +55,13 @@ function syncEntry(f) {
 
 function openEntry(kind, values = {}) {
   const income = kind === 'income';
-  const f = openForm('entry', `${values.id ? 'Zmień' : 'Nowy'} ${income ? 'wpływ' : 'wydatek'}`, {
-    frequency: 'once', category: 'Jedzenie', ...values, kind,
+  const f = openForm('entry', `${values.id ? 'Edit' : 'New'} ${income ? 'income' : 'expense'}`, {
+    frequency: 'once', category: 'Food', ...values, kind,
     due_date: values.due_date || (state.month === monthKey() ? dateKey() : `${state.month}-01`),
     due_day: values.due_day || 10, due_month: values.due_month || new Date().getMonth() + 1
   });
-  $('#entry-name-label').textContent = income ? 'Skąd' : 'Na co';
-  f.elements.name.placeholder = income ? 'np. Wypłata, premia' : 'np. Biedronka, czynsz';
+  $('#entry-name-label').textContent = income ? 'From' : 'What for';
+  f.elements.name.placeholder = income ? 'e.g. Salary, bonus' : 'e.g. Groceries, rent';
   $('#entry-names').innerHTML = options([...new Set(state.bills.filter(b => b.kind === kind).map(b => b.name))]);
   syncEntry(f);
   if (!values.id) f.elements.amount.focus();
@@ -70,7 +70,7 @@ function syncDebt(f) {
   const others = f.elements.direction.value === 'others';
   showOnly(f, 'others', others);
   showOnly(f, 'mine', !others);
-  $('#on-account-label').textContent = f.elements.direction.value === 'pay' ? 'Pieniądze wpłynęły na moje konto' : 'Pieniądze wyszły z mojego konta';
+  $('#on-account-label').textContent = f.elements.direction.value === 'pay' ? 'The money came into my account' : 'The money left my account';
   $$('[data-only="on-account"]', f).forEach(el => { el.hidden = others || f.elements.currency.value !== 'PLN'; });
 }
 function syncSplit(f) {
@@ -82,7 +82,7 @@ function syncSplit(f) {
   $('[data-only="my-share"]', f).hidden = !mine || e.currency.value !== 'PLN';
   const parts = people.size + (e.include_payer.checked ? 1 : 0);
   $('#split-preview').textContent = cents && people.size
-    ? `${plural(people.size, 'osoba oddaje', 'osoby oddają', 'osób oddaje')} po ${money(Math.floor(cents / parts) / 100, e.currency.value)}.`
+    ? `${plural(people.size, 'person pays', 'people pay')} back ${money(Math.floor(cents / parts) / 100, e.currency.value)}${people.size > 1 ? ' each' : ''}.`
     : '';
 }
 
@@ -91,13 +91,13 @@ function syncPlan(f) {
   const toSplit = p.income - p.fixed - p.reserve;
   const left = toSplit - (parseFloat(f.elements.savings_goal.value) || 0) - (parseFloat(f.elements.living_budget.value) || 0);
   $('#plan-preview').textContent = p.income
-    ? `Po stałych opłatach masz ${money(toSplit)} do podziału. ${left < 0 ? `To o ${money(-left)} za dużo.` : `Zostaje ${money(left)}.`}`
+    ? `After recurring bills you have ${money(toSplit)} to allocate. ${left < 0 ? `That's ${money(-left)} too much.` : `${money(left)} is left.`}`
     : '';
 }
 
 function openMoney(type) {
-  const f = openForm('money', type === 'deposit' ? 'Odłóż pieniądze' : 'Wyjmij pieniądze', { type });
-  f.elements.goal.innerHTML = `<option value="">Bez celu (${money(freeSavings())})</option>` + options(state.goals, g => `${g.name} (${money(g.current_amount)})`, g => g.id);
+  const f = openForm('money', type === 'deposit' ? 'Add to savings' : 'Withdraw from savings', { type });
+  f.elements.goal.innerHTML = `<option value="">No goal (${money(freeSavings())})</option>` + options(state.goals, g => `${g.name} (${money(g.current_amount)})`, g => g.id);
 }
 
 function openSettings() {
@@ -120,7 +120,7 @@ const actions = {
   month({ step }) { state.month = step === '0' ? monthKey() : shiftMonth(state.month, Number(step)); render(); },
 
   'add-income'({ freq }) { openEntry('income', { frequency: freq || 'once' }); },
-  'add-expense'({ freq }) { openEntry('expense', { frequency: freq || 'once', category: freq ? 'Dom i rachunki' : 'Jedzenie' }); },
+  'add-expense'({ freq }) { openEntry('expense', { frequency: freq || 'once', category: freq ? 'Home and bills' : 'Food' }); },
   'edit-entry'({ id }) {
     const b = bill(id);
     openEntry(b.kind, { ...b, paused: b.active === 0 });
@@ -131,81 +131,81 @@ const actions = {
   },
   async 'copy-account'({ id }) {
     await navigator.clipboard.writeText(bill(id).account_number);
-    toast('Numer konta skopiowany');
+    toast('Account number copied');
   },
   'delete-entry'(_, el) {
     const b = bill(el.closest('form').elements.id.value);
     closeForm();
-    confirmBox(`Usunąć „${b.name}”?`, b.frequency === 'once' ? 'Stan konta wróci do tego sprzed wpisu.' : `Wcześniejsze miesiące zostaną w historii konta, bieżący zostanie cofnięty.${b.kind === 'income' ? '' : ' Jeśli to przerwa, lepiej wstrzymaj opłatę.'}`, 'Usuń', async () => {
+    confirmBox(`Delete “${b.name}”?`, b.frequency === 'once' ? 'Your balance will go back to what it was before this entry.' : `Earlier months stay in the account history, the current one is undone.${b.kind === 'income' ? '' : ' If this is only a break, pause it instead.'}`, 'Delete', async () => {
       await api(`/api/bills/${enc(b.id)}`, 'DELETE');
-      await refresh('Usunięte');
+      await refresh('Deleted');
     });
   },
 
   'add-money'() { openMoney('deposit'); },
   'take-money'() { openMoney('withdraw'); },
-  'add-goal'() { openForm('goal', 'Nowy cel'); $('#goal-current').hidden = false; },
-  'edit-goal'({ id }) { openForm('goal', 'Zmień cel', state.goals.find(g => g.id === id)); $('#goal-current').hidden = true; },
+  'add-goal'() { openForm('goal', 'New goal'); $('#goal-current').hidden = false; },
+  'edit-goal'({ id }) { openForm('goal', 'Edit goal', state.goals.find(g => g.id === id)); $('#goal-current').hidden = true; },
   'delete-goal'(_, el) {
     const g = state.goals.find(x => x.id === el.closest('form').elements.id.value);
     closeForm();
-    confirmBox(`Usunąć cel „${g.name}”?`, g.current_amount ? `Odłożone ${money(g.current_amount)} przejdzie do oszczędności bez celu. Jeśli już je wydajesz, wyjmij je stamtąd.` : 'Nic na nim nie ma.', 'Usuń', async () => {
+    confirmBox(`Delete the goal “${g.name}”?`, g.current_amount ? `The ${money(g.current_amount)} saved will move to savings without a goal. If you're spending it, withdraw it from there.` : 'There is no money in it.', 'Delete', async () => {
       await api(`/api/goals/${enc(g.id)}`, 'DELETE');
-      await refresh('Cel usunięty');
+      await refresh('Goal deleted');
     });
   },
   'delete-tx'({ id }) {
-    confirmBox('Usunąć tę operację?', 'Oszczędności i konto wrócą do stanu sprzed niej.', 'Usuń', async () => {
+    confirmBox('Delete this transaction?', 'Savings and your account will go back to what they were before it.', 'Delete', async () => {
       await api(`/api/transactions/${enc(id)}`, 'DELETE');
-      await refresh('Usunięte');
+      await refresh('Deleted');
     });
   },
 
-  'add-debt'() { syncDebt(openForm('debt', 'Nowy dług', { direction: 'receive', currency: 'PLN', on_account: true })); $('#debt-payments').innerHTML = ''; },
+  'add-debt'() { syncDebt(openForm('debt', 'New debt', { direction: 'receive', currency: 'PLN', on_account: true })); $('#debt-payments').innerHTML = ''; },
   'edit-debt'({ id }) {
     const d = debt(id);
     const toMe = isMe(d.creditor_name);
     const fromMe = isMe(d.debtor_name);
-    syncDebt(openForm('debt', 'Zmień dług', {
+    syncDebt(openForm('debt', 'Edit debt', {
       ...d, direction: toMe ? 'receive' : fromMe ? 'pay' : 'others', person: toMe ? d.debtor_name : d.creditor_name, debtor: d.debtor_name, creditor: d.creditor_name
     }));
-    $('#debt-payments').innerHTML = d.payments.length ? '<h3>Oddane do tej pory</h3>' + d.payments.map(p =>
-      `<div class="row"><span class="what">${esc(new Date(p.payment_date).toLocaleDateString('pl-PL'))}</span><span class="sum">${money(p.amount, d.currency)}</span>${button('Cofnij', 'undo-payment', { id: p.id })}</div>`).join('') : '';
+    $('#debt-payments').innerHTML = d.payments.length ? '<h3>Repaid so far</h3>' + d.payments.map(p =>
+      `<div class="row"><span class="what">${esc(new Date(p.payment_date).toLocaleDateString('en-GB'))}</span><span class="sum">${money(p.amount, d.currency)}</span>${button('Undo', 'undo-payment', { id: p.id })}</div>`).join('') : '';
   },
   async 'undo-payment'({ id }) {
     await api(`/api/debts/payments/${id}`, 'DELETE');
     closeForm();
-    await refresh('Wpłata cofnięta');
+    await refresh('Repayment undone');
   },
   'delete-debt'(_, el) {
     const d = debt(el.closest('form').elements.id.value);
     closeForm();
-    confirmBox(`Usunąć „${d.title}”?`, 'Dług i jego spłaty znikną też z historii konta. Jeśli został oddany, użyj „Oddane”.', 'Usuń', async () => {
+    confirmBox(`Delete “${d.title}”?`, 'The debt and its repayments will also disappear from the account history. If it was paid back, use “Repaid” instead.', 'Delete', async () => {
       await api(`/api/debts/${d.id}`, 'DELETE');
-      await refresh('Usunięte');
+      await refresh('Deleted');
     });
   },
   pay({ id }) {
     const d = debt(id);
     openForm('pay', '', { id, amount: d.remaining_amount });
-    $('#pay-info').textContent = `${d.title}: zostało ${money(d.remaining_amount, d.currency)}`;
+    $('#pay-info').textContent = `${d.title}: ${money(d.remaining_amount, d.currency)} left`;
   },
   'toggle-settled'() { state.showSettled = !state.showSettled; render(); },
   async remind({ person }) {
     const list = state.debts.filter(d => d.status !== 'SETTLED' && [d.debtor_name, d.creditor_name].some(n => n.toLowerCase() === person));
-    const due = Object.entries(debtTotals(list)).filter(([, v]) => v > 0).map(([cur, v]) => money(v, cur)).join(' i ');
-    const titles = [...new Set(list.filter(d => isMe(d.creditor_name) && d.title !== 'Rozliczenie').map(d => d.title))].join(', ');
-    await navigator.clipboard.writeText(`Hej! Przypominam o ${due}${titles ? ` (${titles})` : ''}. Dzięki!`);
-    toast('Wiadomość skopiowana, możesz ją wkleić');
+    const due = Object.entries(debtTotals(list)).filter(([, v]) => v > 0).map(([cur, v]) => money(v, cur)).join(' and ');
+    const titles = [...new Set(list.filter(d => isMe(d.creditor_name) && d.title !== 'Debt').map(d => d.title))].join(', ');
+    await navigator.clipboard.writeText(`Hi! Just a reminder about the ${due}${titles ? ` (${titles})` : ''} you owe me. Thanks!`);
+    toast('Message copied, ready to paste');
   },
-  split() { syncSplit(openForm('split', '', { payer_name: 'Ja', currency: 'PLN', include_payer: true, category: 'Jedzenie' })); },
+  split() { syncSplit(openForm('split', '', { payer_name: 'Me', currency: 'PLN', include_payer: true, category: 'Food' })); },
 
-  async backup() { download(`skarbonka-kopia-${dateKey()}.json`, JSON.stringify(await api('/api/backup'), null, 2), 'application/json'); },
+  async backup() { download(`myBudget-backup-${dateKey()}.json`, JSON.stringify(await api('/api/backup'), null, 2), 'application/json'); },
   csv() {
     const cell = v => `"${String(v).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
     const rows = state.bills.filter(b => b.frequency === 'once' && b.kind !== 'income').sort((a, b) => a.due_date.localeCompare(b.due_date))
       .map(b => [b.due_date, b.name, b.category, b.amount.toFixed(2).replace('.', ',')]);
-    download(`wydatki-${dateKey()}.csv`, '\ufeff' + [['Data', 'Na co', 'Kategoria', 'Kwota'], ...rows].map(r => r.map(cell).join(';')).join('\r\n'), 'text/csv');
+    download(`expenses-${dateKey()}.csv`, '\ufeff' + [['Date', 'What for', 'Category', 'Amount'], ...rows].map(r => r.map(cell).join(';')).join('\r\n'), 'text/csv');
   },
   async logout() { await api('/api/auth/logout', 'POST', {}); await boot(); },
   async 'remove-password'(_, el) {
@@ -213,21 +213,21 @@ const actions = {
     state.auth = await api('/api/auth/status');
     showLock();
     openSettings();
-    toast('Hasło wyłączone');
+    toast('Password turned off');
   }
 };
 
-// Każdy formularz zwraca komunikat, który pokazuje się po zapisaniu.
+// Each form returns the message shown after saving.
 const forms = {
   async entry({ id, paused, autopay, ...v }) {
     const body = { ...v, autopay: autopay ? 1 : 0, active: paused ? 0 : 1 };
-    let message = 'Zapisane';
+    let message = 'Saved';
     if (v.frequency === 'once') body.paid_months = [v.due_date.slice(0, 7)];
     else if (!id && v.kind === 'expense' && !autopay) {
       const period = passedPeriod({ ...v, due_day: Number(v.due_day), due_month: Number(v.due_month) });
       if (period) {
         body.paid_months = [period];
-        message = 'Zapisane. Termin już minął, więc jest odhaczone.';
+        message = 'Saved. The due date has passed, so it is marked as paid.';
       }
     }
     await api(id ? `/api/bills/${enc(id)}` : '/api/bills', id ? 'PUT' : 'POST', body);
@@ -235,30 +235,30 @@ const forms = {
   },
   async money({ goal, ...v }) {
     await api(goal ? `/api/goals/${enc(goal)}/contribute` : '/api/transactions', 'POST', v);
-    return v.type === 'deposit' ? 'Odłożone' : 'Wyjęte';
+    return v.type === 'deposit' ? 'Added to savings' : 'Withdrawn';
   },
   async goal({ id, ...v }) {
     await api(id ? `/api/goals/${enc(id)}` : '/api/goals', id ? 'PUT' : 'POST', { ...v, current_amount: v.current_amount || 0, ...(id ? {} : { icon: '' }) });
-    return 'Cel zapisany';
+    return 'Goal saved';
   },
   async debt(v) {
-    const sides = v.direction === 'receive' ? [v.person, 'Ja'] : v.direction === 'pay' ? ['Ja', v.person] : [v.debtor, v.creditor];
+    const sides = v.direction === 'receive' ? [v.person, 'Me'] : v.direction === 'pay' ? ['Me', v.person] : [v.debtor, v.creditor];
     await api(v.id ? `/api/debts/${v.id}` : '/api/debts', v.id ? 'PUT' : 'POST', { debtor_name: sides[0], creditor_name: sides[1], amount: v.amount, currency: v.currency, title: v.title, on_account: v.on_account && v.currency === 'PLN' && v.direction !== 'others' ? 1 : 0 });
-    return 'Dług zapisany';
+    return 'Debt saved';
   },
-  async split(v) { await api('/api/debts/split', 'POST', { ...v, include_payer: Boolean(v.include_payer) }); return 'Rachunek podzielony'; },
-  async pay(v) { await api(`/api/debts/${v.id}/pay`, 'POST', { amount: v.amount }); return 'Zapisane. Cofniesz to, klikając nazwę długu.'; },
-  async account(v) { await api('/api/account', 'POST', v); return 'Stan konta zapisany'; },
+  async split(v) { await api('/api/debts/split', 'POST', { ...v, include_payer: Boolean(v.include_payer) }); return 'Bill split'; },
+  async pay(v) { await api(`/api/debts/${v.id}/pay`, 'POST', { amount: v.amount }); return 'Saved. To undo it, click the name of the debt.'; },
+  async account(v) { await api('/api/account', 'POST', v); return 'Balance saved'; },
   async plan(v) {
     await api('/api/settings', 'POST', { savings_goal: v.savings_goal || 0, living_budget: v.living_budget || 0 });
-    return 'Plan zapisany';
+    return 'Plan saved';
   },
   async password(v) {
-    if (!v.new_password) throw new Error('Wpisz nowe hasło.');
+    if (!v.new_password) throw new Error('Enter a new password.');
     await api('/api/auth/password', 'POST', v);
     state.auth = await api('/api/auth/status');
     showLock();
-    return 'Hasło ustawione';
+    return 'Password set';
   },
   async confirm() { closeForm(); await runConfirm(); }
 };
@@ -297,11 +297,11 @@ document.addEventListener('input', e => {
     syncEntry(form);
     const e2 = form.elements;
     if (e.target.name === 'name' && !e2.id.value) {
-      // Znany sklep: podpowiedz kategorię z poprzedniego razu.
+      // Known shop: suggest the category used last time.
       const same = state.bills.find(b => b.kind === 'expense' && b.name.toLowerCase() === e2.name.value.trim().toLowerCase());
       if (same) e2.category.value = same.category;
     }
-    if (e.target.name === 'category' && !e2.id.value) e2.autopay.checked = e2.category.value === 'Subskrypcje';
+    if (e.target.name === 'category' && !e2.id.value) e2.autopay.checked = e2.category.value === 'Subscriptions';
   } else if (kind === 'plan') syncPlan(form);
   else if (kind === 'debt') syncDebt(form);
   else if (kind === 'split') syncSplit(form);
@@ -316,7 +316,7 @@ $('#import').addEventListener('change', async e => {
     closeForm();
     await refresh(res.message);
   } catch (err) {
-    toast(err instanceof SyntaxError ? 'To nie jest plik kopii Skarbonki.' : err.message, true);
+    toast(err instanceof SyntaxError ? 'This is not a myBudget backup file.' : err.message, true);
   }
   e.target.value = '';
 });

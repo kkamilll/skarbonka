@@ -4,25 +4,20 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export function money(amount, currency = 'PLN') {
-  const text = Math.abs(Number(amount) || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
+  const text = Math.abs(Number(amount) || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
   return `${amount < -0.004 ? '−' : ''}${text}\u00a0${currency === 'PLN' ? 'zł' : currency}`;
 }
 
 export const esc = str => String(str ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-export function plural(n, one, few, many) {
-  if (n === 1) return `${n} ${one}`;
-  const d = n % 10;
-  return `${n} ${d >= 2 && d <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? few : many}`;
-}
-
-export const days = n => plural(n, 'dzień', 'dni', 'dni');
-export const shortDate = key => parseDate(key).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const days = n => plural(n, 'day', 'days');
+export const shortDate = key => parseDate(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 export function dueText(key) {
   const d = daysUntil(key);
-  if (d < 0) return `${shortDate(key)}, ${days(-d)} po terminie`;
-  return `${shortDate(key)}, ${d === 0 ? 'dzisiaj' : d === 1 ? 'jutro' : `za ${days(d)}`}`;
+  if (d < 0) return `${shortDate(key)}, ${days(-d)} overdue`;
+  return `${shortDate(key)}, ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${days(d)}`}`;
 }
 
 export function toast(text, error = false) {
@@ -30,7 +25,7 @@ export function toast(text, error = false) {
   el.textContent = text;
   if (error) el.className = 'error';
   const box = $('#toasts');
-  // Okno <dialog> leży nad całą stroną, więc komunikat musi być w środku.
+  // An open <dialog> covers the whole page, so the message has to go inside it.
   ($('dialog[open]') || document.body).append(box);
   box.replaceChildren(el);
   setTimeout(() => el.remove(), 3500);
@@ -50,7 +45,7 @@ export const block = (title, body, side = '') =>
 
 export const bar = pct => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
 
-// Otwiera okno z formularzem i wpisuje wartości po nazwach pól.
+// Opens a form dialog and fills in values by field name.
 export function openForm(id, title, values = {}) {
   const dialog = $(`#d-${id}`);
   const form = $('form', dialog);
@@ -62,7 +57,7 @@ export function openForm(id, title, values = {}) {
     if (el.type === 'checkbox') el.checked = Boolean(v);
     else if (el.type === 'radio') el.checked = el.value === v;
     else {
-      // Stara kategoria spoza listy: dopisz ją, żeby zapis jej nie zmienił.
+      // Old category that is no longer listed: add it so saving doesn't change it.
       if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === String(v))) el.add(new Option(v, v));
       el.value = v ?? '';
     }

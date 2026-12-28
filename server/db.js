@@ -17,18 +17,35 @@ db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 
 const VALID_CATEGORIES = [
-  'Jedzenie',
-  'Zdrowie',
-  'Ubrania',
-  'Rozrywka',
-  'Dom i rachunki',
-  'Zakupy',
-  'Internet i telefon',
-  'Subskrypcje',
-  'Auto',
-  'Kredyty i ubezpieczenia',
-  'Inne'
+  'Food',
+  'Health',
+  'Clothes',
+  'Entertainment',
+  'Home and bills',
+  'Shopping',
+  'Internet and phone',
+  'Subscriptions',
+  'Car',
+  'Loans and insurance',
+  'Other'
 ];
+
+// Values saved by the Polish version of the app (up to 5.0).
+const OLD_CATEGORIES = {
+  'Jedzenie': 'Food',
+  'Zdrowie': 'Health',
+  'Ubrania': 'Clothes',
+  'Rozrywka': 'Entertainment',
+  'Dom i rachunki': 'Home and bills',
+  'Zakupy': 'Shopping',
+  'Internet i telefon': 'Internet and phone',
+  'Subskrypcje': 'Subscriptions',
+  'Auto': 'Car',
+  'Kredyty i ubezpieczenia': 'Loans and insurance',
+  'Inne': 'Other'
+};
+const OLD_TRANSACTION_CATEGORIES = { ...OLD_CATEGORIES, 'Cel': 'Goal', 'Przeniesienie': 'Transfer', 'Wpłata': 'Deposit', 'Wypłata': 'Withdrawal' };
+const OLD_TITLES = { 'Rozliczenie': 'Debt', 'Podział rachunku': 'Split bill' };
 
 const BUDGET_KEYS = ['living_budget', 'savings_goal'];
 
@@ -36,14 +53,16 @@ function normalizeCategory(raw) {
   const s = String(raw || '').trim().toLowerCase();
   const exact = VALID_CATEGORIES.find(c => c.toLowerCase() === s);
   if (exact) return exact;
+  const old = Object.keys(OLD_CATEGORIES).find(c => c.toLowerCase() === s);
+  if (old) return OLD_CATEGORIES[old];
 
-  if (['sklep', 'spożywcze', 'spozywcze'].includes(s)) return 'Jedzenie';
-  if (['czynsz', 'mieszkanie', 'dom', 'prąd', 'prad', 'woda', 'gaz', 'ogrzewanie', 'media', 'śmieci', 'smieci', 'rent', 'electricity', 'water', 'gas', 'heating', 'garbage'].includes(s)) return 'Dom i rachunki';
-  if (['internet', 'telefon', 'telekomunikacja', 'phone'].includes(s)) return 'Internet i telefon';
-  if (['subskrypcja', 'subskrypcje', 'muzyka', 'chmura', 'subscription'].includes(s)) return 'Subskrypcje';
-  if (['auto', 'samochód', 'samochod', 'paliwo'].includes(s)) return 'Auto';
-  if (['kredyt', 'raty', 'ubezpieczenie', 'loan', 'insurance'].includes(s)) return 'Kredyty i ubezpieczenia';
-  return 'Inne';
+  if (['groceries', 'sklep', 'spożywcze', 'spozywcze'].includes(s)) return 'Food';
+  if (['czynsz', 'mieszkanie', 'dom', 'prąd', 'prad', 'woda', 'gaz', 'ogrzewanie', 'media', 'śmieci', 'smieci', 'rent', 'electricity', 'water', 'gas', 'heating', 'garbage'].includes(s)) return 'Home and bills';
+  if (['internet', 'telefon', 'telekomunikacja', 'phone'].includes(s)) return 'Internet and phone';
+  if (['subskrypcja', 'muzyka', 'chmura', 'subscription'].includes(s)) return 'Subscriptions';
+  if (['samochód', 'samochod', 'paliwo', 'fuel'].includes(s)) return 'Car';
+  if (['kredyt', 'raty', 'ubezpieczenie', 'loan', 'insurance'].includes(s)) return 'Loans and insurance';
+  return 'Other';
 }
 
 db.exec(`
@@ -52,7 +71,7 @@ db.exec(`
     type TEXT NOT NULL CHECK (type IN ('deposit', 'withdraw')),
     amount REAL NOT NULL CHECK (amount > 0),
     note TEXT DEFAULT '',
-    category TEXT DEFAULT 'Inne',
+    category TEXT DEFAULT 'Other',
     timestamp INTEGER NOT NULL
   );
 
@@ -60,7 +79,7 @@ db.exec(`
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     amount REAL NOT NULL,
-    category TEXT NOT NULL DEFAULT 'Dom i rachunki',
+    category TEXT NOT NULL DEFAULT 'Home and bills',
     due_day INTEGER NOT NULL DEFAULT 15,
     due_month INTEGER DEFAULT NULL,
     due_date TEXT DEFAULT '',
@@ -139,7 +158,7 @@ function cleanupAndMigrateSchema() {
 
   const hasColumn = (table, name) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === name);
   if (!hasColumn('transactions', 'goal_id')) db.exec('ALTER TABLE transactions ADD COLUMN goal_id TEXT DEFAULT NULL;');
-  // Długi sprzed konta głównego nie zmieniają jego stanu (0), nowe decydują same.
+  // Debts from before the main account existed don't change its balance (0), new ones decide for themselves.
   if (!hasColumn('debts', 'on_account')) db.exec('ALTER TABLE debts ADD COLUMN on_account INTEGER DEFAULT 0;');
   db.exec(`CREATE TABLE IF NOT EXISTS postings (
     bill_id TEXT NOT NULL, period TEXT NOT NULL, name TEXT NOT NULL, amount REAL NOT NULL, date TEXT NOT NULL, created_at INTEGER NOT NULL,
@@ -158,16 +177,29 @@ function cleanupAndMigrateSchema() {
 
 cleanupAndMigrateSchema();
 
-// Dawniej zarobki były jedną liczbą w ustawieniach. Teraz to zwykły wpływ co miesiąc.
+// Income used to be a single number in settings. Now it is an ordinary monthly entry.
 function migrateIncome() {
   const old = Number(db.prepare("SELECT value FROM settings WHERE key = 'monthly_income'").get()?.value);
   db.prepare("DELETE FROM settings WHERE key = 'monthly_income'").run();
   const exists = db.prepare("SELECT 1 FROM bills WHERE kind = 'income' AND frequency = 'monthly'").get();
   if (!(old > 0) || exists) return;
-  db.prepare("INSERT INTO bills (id, name, amount, category, due_day, kind, created_at) VALUES ('income_wyplata', 'Wypłata', ?, 'Inne', 10, 'income', 0)").run(old);
+  db.prepare("INSERT INTO bills (id, name, amount, category, due_day, kind, created_at) VALUES ('income_salary', 'Salary', ?, 'Other', 10, 'income', 0)").run(old);
 }
 
 migrateIncome();
+
+function translateOldData() {
+  const replace = (table, column, values) => {
+    const stmt = db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`);
+    for (const [from, to] of Object.entries(values)) stmt.run(to, from);
+  };
+  replace('bills', 'category', OLD_CATEGORIES);
+  replace('transactions', 'category', OLD_TRANSACTION_CATEGORIES);
+  replace('debts', 'title', OLD_TITLES);
+  for (const column of ['debtor_name', 'creditor_name']) db.exec(`UPDATE debts SET ${column} = 'Me' WHERE LOWER(${column}) = 'ja'`);
+}
+
+translateOldData();
 
 function getSettingsMap() {
   const rows = db.prepare('SELECT key, value FROM settings').all();
@@ -205,17 +237,17 @@ function runInTransaction(fn) {
   }
 }
 
-// Jedna kopia bazy dziennie w data/kopie, trzymamy 14 ostatnich.
+// One database copy a day in data/backups, the last 14 are kept.
 function backupDaily() {
-  const dir = path.join(DATA_DIR, 'kopie');
-  const file = path.join(dir, `skarbonka-${localDateISO()}.db`);
+  const dir = path.join(DATA_DIR, 'backups');
+  const file = path.join(dir, `myBudget-${localDateISO()}.db`);
   try {
     fs.mkdirSync(dir, { recursive: true });
     if (!fs.existsSync(file)) db.prepare('VACUUM INTO ?').run(file);
-    const copies = fs.readdirSync(dir).filter(f => /^(skarbonka|bilans)-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort((a, b) => a.slice(-13).localeCompare(b.slice(-13)));
+    const copies = fs.readdirSync(dir).filter(f => /^myBudget-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
     for (const old of copies.slice(0, -14)) fs.unlinkSync(path.join(dir, old));
   } catch (err) {
-    console.error('Nie udało się zrobić kopii bazy:', err.message);
+    console.error('Could not back up the database:', err.message);
   }
 }
 
@@ -228,7 +260,9 @@ module.exports = {
   DB_PATH,
   VALID_CATEGORIES,
   BUDGET_KEYS,
+  OLD_TITLES,
   migrateIncome,
+  translateOldData,
   normalizeCategory,
   getSettingsMap,
   getStoredPasswordHash,

@@ -1,11 +1,11 @@
 const crypto = require('node:crypto');
 const { getStoredPasswordHash, setStoredPasswordHash } = require('./db');
 
-const SESSION_COOKIE = 'skarbonka_session';
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 dni
+const SESSION_COOKIE = 'myBudget_session';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_SESSIONS = 50;
 
-const RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minut
+const RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_FAILED_ATTEMPTS = 5;
 
 const sessions = new Map(); // token -> expiresAt
@@ -72,11 +72,11 @@ function isLocalRequest(req) {
 }
 
 function getClientIp(req) {
-  // Nagłówek może wpisać sam klient, więc czytamy go tylko za własnym proxy (TRUST_PROXY=1), i to ostatni adres.
+  // Clients can forge this header, so it is read only behind our own proxy (TRUST_PROXY=1), and only the last address.
   const xff = req.headers['x-forwarded-for'];
   const trusted = process.env.TRUST_PROXY === '1' && typeof xff === 'string' ? xff.split(',').pop().trim() : '';
   const ip = (trusted || req.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
-  // Jedno łącze IPv6 ma do dyspozycji całą sieć /64, więc liczymy ją jako jednego klienta.
+  // A single IPv6 connection has a whole /64 network, so it counts as one client.
   return ip.includes(':') ? ip.split('::')[0].split(':').slice(0, 4).join(':') || ip : ip;
 }
 
@@ -209,17 +209,17 @@ async function handleAuthRoutes(req, res, pathname, helpers) {
   if (req.method === 'POST' && pathname === '/api/auth/login') {
     if (!isPasswordConfigured()) {
       return sendJson(res, 403, {
-        error: 'Brak skonfigurowanego hasła. Ustaw zmienną środowiskową APP_PASSWORD na serwerze.'
+        error: 'No password configured. Set the APP_PASSWORD environment variable on the server.'
       });
     }
 
-    // Najpierw treść, potem limit: inaczej wiele żądań naraz ominęłoby licznik.
+    // Body first, then the limit: otherwise many parallel requests would bypass the counter.
     const body = await readBody(req, 16_384);
     const ip = getClientIp(req);
     const limit = checkRateLimit(ip);
     if (limit.blocked) {
       return sendJson(res, 429, {
-        error: `Zbyt wiele błędnych prób. Spróbuj ponownie za ok. ${limit.retryMinutes} min.`
+        error: `Too many failed attempts. Try again in about ${limit.retryMinutes} min.`
       });
     }
 
@@ -227,7 +227,7 @@ async function handleAuthRoutes(req, res, pathname, helpers) {
 
     if (!verifyPassword(password)) {
       recordFailedAttempt(ip);
-      return sendJson(res, 401, { error: 'Nieprawidłowe hasło.' });
+      return sendJson(res, 401, { error: 'Incorrect password.' });
     }
 
     clearFailedAttempts(ip);
@@ -246,21 +246,21 @@ async function handleAuthRoutes(req, res, pathname, helpers) {
   if (req.method === 'POST' && pathname === '/api/auth/password') {
     const state = getAuthState(req);
     if (!state.authenticated) {
-      return sendJson(res, 401, { error: 'Wymagane zalogowanie.' });
+      return sendJson(res, 401, { error: 'Login required.' });
     }
     if (isEnvPasswordActive()) {
       return sendJson(res, 400, {
-        error: 'Hasło jest zarządzane przez zmienną środowiskową APP_PASSWORD.'
+        error: 'The password is managed by the APP_PASSWORD environment variable.'
       });
     }
 
-    // Najpierw treść, potem limit: inaczej wiele żądań naraz ominęłoby licznik.
+    // Body first, then the limit: otherwise many parallel requests would bypass the counter.
     const body = await readBody(req, 16_384);
     const ip = getClientIp(req);
     const limit = checkRateLimit(ip);
     if (limit.blocked) {
       return sendJson(res, 429, {
-        error: `Zbyt wiele błędnych prób. Odczekaj ok. ${limit.retryMinutes} min.`
+        error: `Too many failed attempts. Wait about ${limit.retryMinutes} min.`
       });
     }
 
@@ -270,30 +270,30 @@ async function handleAuthRoutes(req, res, pathname, helpers) {
 
     if (state.hasPassword && !verifyPassword(currentPassword)) {
       recordFailedAttempt(ip);
-      return sendJson(res, 401, { error: 'Aktualne hasło jest nieprawidłowe.' });
+      return sendJson(res, 401, { error: 'The current password is incorrect.' });
     }
 
     clearFailedAttempts(ip);
 
     if (remove) {
       if (!isLocalRequest(req)) {
-        return sendJson(res, 400, { error: 'Nie można wyłączyć hasła na zdalnym serwerze.' });
+        return sendJson(res, 400, { error: 'The password cannot be turned off on a remote server.' });
       }
       setStoredPasswordHash('');
       sessions.clear();
       res.setHeader('Set-Cookie', buildCookieHeader(req, '', 0));
-      return sendJson(res, 200, { success: true, hasPassword: false, message: 'Usunięto hasło lokalne.' });
+      return sendJson(res, 200, { success: true, hasPassword: false, message: 'Local password removed.' });
     }
 
     if (newPassword.length < 6 || newPassword.length > 200) {
-      return sendJson(res, 400, { error: 'Nowe hasło musi mieć od 6 do 200 znaków.' });
+      return sendJson(res, 400, { error: 'The new password must be 6 to 200 characters long.' });
     }
 
     setStoredPasswordHash(hashPassword(newPassword));
     sessions.clear();
     const token = createSession();
     res.setHeader('Set-Cookie', buildCookieHeader(req, token, Math.floor(SESSION_TTL_MS / 1000)));
-    return sendJson(res, 200, { success: true, hasPassword: true, message: 'Zapisano nowe hasło dostępu.' });
+    return sendJson(res, 200, { success: true, hasPassword: true, message: 'New password saved.' });
   }
 
   return false;
