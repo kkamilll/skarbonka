@@ -6,7 +6,7 @@ export async function addDemoData(call) {
   const day = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n).getDate();
   const post = (path, body) => call('POST', path, body);
 
-  await post('/api/settings', { savings_goal: 600, living_budget: 1800 });
+  await post('/api/settings', { savings_goal: 600, living_budget: 1800, category_limits: { Food: 700, Car: 300, Clothes: 200 } });
   const fixed = [['Rent', 1450, 'Home and bills', 2], ['Electricity', 160, 'Home and bills', 6], ['Phone', 45, 'Internet and phone', -3], ['Netflix', 49, 'Subscriptions', -5, 1]];
   for (const [name, amount, category, offset, autopay = 0] of fixed) {
     const month = iso(now).slice(0, 7);

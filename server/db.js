@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { localDateISO } = require('./utils');
+const { localDateISO, parseMoney } = require('./utils');
 
 const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
@@ -201,10 +201,27 @@ function translateOldData() {
 
 translateOldData();
 
+// Monthly limits per category: { Food: 800 }. Unknown categories are skipped, 0 or empty means no limit.
+// Returns null when any amount is invalid.
+function sanitizeLimits(raw) {
+  const out = {};
+  for (const category of VALID_CATEGORIES) {
+    const value = raw?.[category];
+    if (value === undefined || value === null || value === '') continue;
+    const num = parseMoney(value, true);
+    if (num === null) return null;
+    if (num > 0) out[category] = num;
+  }
+  return out;
+}
+
 function getSettingsMap() {
   const rows = db.prepare('SELECT key, value FROM settings').all();
-  const map = { living_budget: 0, savings_goal: 0 };
+  const map = { living_budget: 0, savings_goal: 0, category_limits: {} };
   for (const r of rows) {
+    if (r.key === 'category_limits') {
+      try { map.category_limits = sanitizeLimits(JSON.parse(r.value)) || {}; } catch {}
+    }
     if (!BUDGET_KEYS.includes(r.key)) continue;
     const num = parseFloat(r.value);
     if (Number.isFinite(num) && num >= 0) map[r.key] = num;
@@ -264,6 +281,7 @@ module.exports = {
   migrateIncome,
   translateOldData,
   normalizeCategory,
+  sanitizeLimits,
   getSettingsMap,
   getStoredPasswordHash,
   setStoredPasswordHash,

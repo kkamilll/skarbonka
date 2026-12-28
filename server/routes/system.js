@@ -1,4 +1,4 @@
-const { db, BUDGET_KEYS, OLD_TITLES, migrateIncome, translateOldData, getSettingsMap, runInTransaction } = require('../db');
+const { db, BUDGET_KEYS, OLD_TITLES, migrateIncome, translateOldData, sanitizeLimits, getSettingsMap, runInTransaction } = require('../db');
 const { MAX_AMOUNT, ALLOWED_CURRENCIES, localDateISO, generateId, sanitizeId, parseMoney, parseDate, sanitizePersonName } = require('../utils');
 const { selectAllBills, insertBill, updateBill, sanitizeBillInput } = require('./bills');
 const { selectAllTransactions, selectAllGoals } = require('./piggy');
@@ -31,7 +31,12 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
 
   if (req.method === 'POST' && pathname === '/api/settings') {
     const payload = await readBody(req);
-    for (const [key, value] of Object.entries(payload || {})) {
+    if (payload.category_limits !== undefined) {
+      const limits = sanitizeLimits(payload.category_limits);
+      if (!limits) return sendJson(res, 400, { error: 'Limits must be valid numbers (>= 0).' });
+      upsertSetting.run('category_limits', JSON.stringify(limits));
+    }
+    for (const [key, value] of Object.entries(payload)) {
       if (!BUDGET_KEYS.includes(key)) continue;
       const num = parseMoney(value, true);
       if (num === null) {
@@ -234,6 +239,8 @@ async function handleSystemRoutes(req, res, pathname, helpers) {
       }
 
       if (payload.settings && typeof payload.settings === 'object') {
+        const limits = payload.settings.category_limits && sanitizeLimits(payload.settings.category_limits);
+        if (limits) upsertSetting.run('category_limits', JSON.stringify(limits));
         for (const [k, v] of Object.entries(payload.settings)) {
           if (!BUDGET_KEYS.includes(k) && k !== 'monthly_income') continue; // monthly_income: backups from version 3
           const num = parseMoney(v, true);

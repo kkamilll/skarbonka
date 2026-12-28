@@ -31,9 +31,29 @@ export function toast(text, error = false) {
   setTimeout(() => el.remove(), 3500);
 }
 
-export function row({ name, open, note = '', bad = false, amount, actions = '', off = false }) {
+// Line icons for categories and account movements.
+const ICONS = {
+  'Food': 'M7 3v6a2 2 0 0 0 4 0V3M9 11v10M17 21V3c-2 2-3 5-3 10h3',
+  'Shopping': 'M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2',
+  'Home and bills': 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6',
+  'Internet and phone': 'M7 3h10v18H7zM11 18h2',
+  'Subscriptions': 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5',
+  'Car': 'M4 17v-5l2-6h12l2 6v5zM4 12h16M7 17v2M17 17v2',
+  'Health': 'M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
+  'Clothes': 'M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z',
+  'Entertainment': 'M4 5h16v14H4zM10 9v6l5-3z',
+  'Loans and insurance': 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+  'Other': 'M6 12h.01M12 12h.01M18 12h.01',
+  income: 'M12 5v14M6 13l6 6 6-6',
+  fixed: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
+  savings: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v6M9 12h6',
+  debt: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6'
+};
+export const icon = name => `<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ICONS[name] || ICONS.Other}"/></svg></span>`;
+
+export function row({ image = '', name, open, note = '', bad = false, amount, actions = '', off = false }) {
   const title = open ? `<button type="button" class="name" ${open}>${esc(name)}</button>` : `<span class="name">${esc(name)}</span>`;
-  return `<div class="row ${off ? 'off' : ''}"><div class="what">${title}${note ? `<small class="${bad ? 'bad' : ''}">${esc(note)}</small>` : ''}</div>
+  return `<div class="row ${off ? 'off' : ''}">${image}<div class="what">${title}${note ? `<small class="${bad ? 'bad' : ''}">${esc(note)}</small>` : ''}</div>
     <span class="sum">${amount}</span>${actions ? `<div class="do">${actions}</div>` : ''}</div>`;
 }
 
@@ -43,7 +63,7 @@ export const button = (text, action, data = {}, cls = '') =>
 export const block = (title, body, side = '') =>
   `<section class="block"><header><h2>${title}</h2>${side}</header><div class="sheet">${body}</div></section>`;
 
-export const bar = pct => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
+export const bar = (pct, over = false) => `<div class="bar ${over ? 'over' : ''}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
 
 // Opens a form dialog and fills in values by field name.
 export function openForm(id, title, values = {}) {

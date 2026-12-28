@@ -1,8 +1,8 @@
 import {
   state, sum, plan, upcomingPayments, monthlyPayments, yearlyBills, yearlyPayment, expensesIn, yearlyPayments, monthlyIncomes, monthKey, shiftMonth,
-  monthLabel, daysUntil, parseDate, freeSavings, totalSavings, savedIn, isGoalMoney, debtTotals, isMe
+  monthLabel, daysUntil, parseDate, freeSavings, totalSavings, savedIn, isGoalMoney, debtTotals, isMe, categorySpending
 } from './state.js';
-import { esc, money, row, button, block, bar, dueText, shortDate, days } from './ui.js';
+import { esc, money, row, icon, button, block, bar, dueText, shortDate, days } from './ui.js';
 
 const openBill = b => `data-action="edit-entry" data-id="${esc(b.id)}"`;
 const main = (text, action) => `<button type="button" class="btn main" data-action="${action}">${text}</button>`;
@@ -45,7 +45,6 @@ function month() {
   const p = plan(m);
   const today = new Date();
   const daysLeft = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() - today.getDate() + 1;
-  const items = expensesIn(m);
   const prevKey = shiftMonth(m, -1);
   const prev = sum(expensesIn(prevKey));
 
@@ -59,7 +58,6 @@ function month() {
     if (balance !== null) notes.push(p.left < 0 ? `You're ${money(-p.left)} over your everyday spending plan.` : `${money(p.left)} of it is left for everyday spending, or ${daily}`);
     else {
       if (daily) notes.push(`That's ${daily}`);
-      notes.push(`Spent ${money(p.spent)} of ${money(p.living)}.`);
     }
   }
   if (balance !== null && unpaid) notes.push(`${balance < unpaid ? 'Not enough for recurring bills' : 'Still to pay this month'}: ${money(unpaid)}.`);
@@ -67,14 +65,25 @@ function month() {
 
   const list = [...Map.groupBy(state.account.events.filter(e => e.date.startsWith(m)), e => e.date)].map(([date, group]) =>
     `<div class="subhead"><span>${shortDate(date)}</span></div>` + group.map(e => row({
+      image: icon(e.type !== 'entry' ? e.type : e.amount > 0 ? 'income' : e.note),
       name: e.name,
       open: e.type === 'entry' ? `data-action="edit-entry" data-id="${esc(e.id)}"` : '',
       note: e.note + (e.on ? '' : ', paid by someone else') + (daysUntil(date) > 0 ? ', not counted yet' : ''),
       amount: e.amount > 0 ? `<span class="good">+${money(e.amount)}</span>` : money(e.amount)
     })).join('')).join('');
 
-  const cats = [...Map.groupBy(items, x => x.bill.category)].map(([name, g]) => [name, sum(g)]).sort((a, b) => b[1] - a[1]);
-  const chart = cats.map(([name, v]) => `<div class="cat"><div><span>${esc(name)}</span><span><strong>${money(v)}</strong> <span class="dim">${Math.round(v / p.spent * 100)}%</span></span></div>${bar(v / cats[0][1] * 100)}</div>`).join('');
+  const cats = categorySpending(m);
+  const limited = cats.filter(c => c.limit);
+  const others = cats.filter(c => !c.limit);
+  const catRow = c => {
+    const over = c.limit > 0 && c.left < 0;
+    const side = c.limit ? `of ${money(c.limit)}` : `${Math.round(c.amount / p.spent * 100)}%`;
+    const note = !c.limit ? '' : over ? `${money(-c.left)} over the limit` : c.left ? `${money(c.left)} left` : 'Limit used up';
+    return `<div class="cat">${icon(c.name)}<div><div class="line"><span>${esc(c.name)}</span><span><strong>${money(c.amount)}</strong> <span class="dim">${side}</span></span></div>
+      ${bar(c.amount / (c.limit || p.spent) * 100, over)}${note ? `<small class="${over ? 'bad' : 'dim'}">${note}</small>` : ''}</div></div>`;
+  };
+  const chart = limited.map(catRow).join('') +
+    (limited.length && others.length ? '<div class="subhead split"><span>No limit</span></div>' : '') + others.map(catRow).join('');
 
   const line = (label, amount) => `<div><dt>${label}</dt><dd>${amount}</dd></div>`;
   const ledger = p.income
@@ -101,13 +110,14 @@ function month() {
     label: balance !== null ? 'In your account' : !p.living ? 'Spent' : p.left < 0 ? 'Over your everyday spending plan by' : m < now ? 'Left over from everyday spending' : 'Left for everyday spending',
     figure: money(balance !== null ? balance : p.living ? Math.abs(p.left) : p.spent),
     note: notes.join(' '),
+    meter: p.living ? { pct: p.spent / p.living * 100, text: `Everyday spending: ${money(p.spent)} of ${money(p.living)}` } : null,
     actions: addButtons,
     body: `<div class="cols">
       ${block('Account history', list || empty('Add expenses as you go to see where your money goes and how much you can still spend.'),
         state.account.balance !== null ? '<button type="button" class="link" data-action="account">Correct balance</button>' : '')}
       <div class="stack">
         ${start ? block('Getting started', start) : ''}
-        ${chart ? block('Where your money goes', chart) : ''}
+        ${chart || p.living ? block('Where your money goes', chart || empty('No expenses this month.'), `<button type="button" class="link" data-action="limits">${limited.length ? 'Edit limits' : 'Set limits'}</button>`) : ''}
         ${p.living ? block('Monthly plan', ledger, '<button type="button" class="link" data-action="plan">Edit</button>') : ''}
       </div></div>`
   };

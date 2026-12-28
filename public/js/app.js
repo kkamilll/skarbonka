@@ -1,6 +1,6 @@
 import {
   state, CATEGORIES, CURRENCIES, MONTHS, monthKey, dateKey, shiftMonth, monthLabel,
-  plan, urgentCount, passedPeriod, debtTotals, isMe, freeSavings
+  plan, urgentCount, passedPeriod, categorySpending, sum, debtTotals, isMe, freeSavings
 } from './state.js';
 import {
   $, $$, esc, money, plural, toast, openForm, closeForm, confirmBox, runConfirm, applyTheme, setTheme, getTheme, download, button
@@ -21,6 +21,11 @@ function render() {
   $('#head-label').textContent = view.label;
   $('#head-figure').textContent = view.figure;
   $('#head-note').textContent = view.note;
+  $('#head-meter').hidden = !view.meter;
+  if (view.meter) {
+    $('#head-meter i').style.width = `${Math.min(100, view.meter.pct)}%`;
+    $('#head-meter small').textContent = view.meter.text;
+  }
   $('#head-actions').innerHTML = view.actions;
   $('#view').innerHTML = view.body;
 }
@@ -95,6 +100,24 @@ function syncPlan(f) {
     : '';
 }
 
+function syncLimits(f) {
+  const total = sum([...new FormData(f).values()], v => v || 0);
+  const { living_budget: living } = state.settings;
+  $('#limits-preview').textContent = !total ? '' : living
+    ? `Limits add up to ${money(total)}. You plan ${money(living)} for everyday spending.`
+    : `Limits add up to ${money(total)}.`;
+}
+
+// Message about the limit after adding or editing an expense. `before` is the entry as it was, if it existed.
+function limitMessage({ category, amount, due_date }, before) {
+  const month = due_date.slice(0, 7);
+  const c = categorySpending(month).find(x => x.name === category);
+  if (!c?.limit) return '';
+  const counted = before?.frequency === 'once' && before.category === category && before.due_date.startsWith(month) ? before.amount : 0;
+  const left = Math.round((c.left + counted - Number(amount)) * 100) / 100;
+  return left < 0 ? `Saved. ${category} is ${money(-left)} over its limit.` : '';
+}
+
 function openMoney(type) {
   const f = openForm('money', type === 'deposit' ? 'Add to savings' : 'Withdraw from savings', { type });
   f.elements.goal.innerHTML = `<option value="">No goal (${money(freeSavings())})</option>` + options(state.goals, g => `${g.name} (${money(g.current_amount)})`, g => g.id);
@@ -116,6 +139,10 @@ const actions = {
   settings: openSettings,
   account() { openForm('account', '', { balance: state.account.balance ?? '' }); },
   plan() { syncPlan(openForm('plan', '', { savings_goal: state.settings.savings_goal || '', living_budget: state.settings.living_budget || '' })); },
+  limits() {
+    const f = openForm('limits', '', state.settings.category_limits);
+    syncLimits(f);
+  },
   tab({ tab }) { state.tab = tab; render(); scrollTo(0, 0); },
   month({ step }) { state.month = step === '0' ? monthKey() : shiftMonth(state.month, Number(step)); render(); },
 
@@ -222,7 +249,10 @@ const forms = {
   async entry({ id, paused, autopay, ...v }) {
     const body = { ...v, autopay: autopay ? 1 : 0, active: paused ? 0 : 1 };
     let message = 'Saved';
-    if (v.frequency === 'once') body.paid_months = [v.due_date.slice(0, 7)];
+    if (v.frequency === 'once') {
+      body.paid_months = [v.due_date.slice(0, 7)];
+      if (v.kind === 'expense') message = limitMessage(v, id && bill(id)) || message;
+    }
     else if (!id && v.kind === 'expense' && !autopay) {
       const period = passedPeriod({ ...v, due_day: Number(v.due_day), due_month: Number(v.due_month) });
       if (period) {
@@ -252,6 +282,10 @@ const forms = {
   async plan(v) {
     await api('/api/settings', 'POST', { savings_goal: v.savings_goal || 0, living_budget: v.living_budget || 0 });
     return 'Plan saved';
+  },
+  async limits(v) {
+    await api('/api/settings', 'POST', { category_limits: v });
+    return 'Limits saved';
   },
   async password(v) {
     if (!v.new_password) throw new Error('Enter a new password.');
@@ -303,6 +337,7 @@ document.addEventListener('input', e => {
     }
     if (e.target.name === 'category' && !e2.id.value) e2.autopay.checked = e2.category.value === 'Subscriptions';
   } else if (kind === 'plan') syncPlan(form);
+  else if (kind === 'limits') syncLimits(form);
   else if (kind === 'debt') syncDebt(form);
   else if (kind === 'split') syncSplit(form);
 });
@@ -349,6 +384,7 @@ async function boot() {
 
 applyTheme();
 $$('[data-categories]').forEach(el => { el.innerHTML = options(CATEGORIES); });
+$('#limit-fields').innerHTML = CATEGORIES.map(c => `<label>${esc(c)} <span class="unit"><input name="${esc(c)}" type="number" step="0.01" min="0" inputmode="decimal" placeholder="No limit"><i>zł</i></span></label>`).join('');
 $$('[data-currencies]').forEach(el => { el.innerHTML = options(CURRENCIES); });
 $('[data-months]').innerHTML = MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
 boot();

@@ -47,6 +47,7 @@
           <h1 id="head-label"></h1>
           <p id="head-figure" class="figure"></p>
           <p id="head-note" class="note"></p>
+          <div id="head-meter" class="meter" hidden><div><i></i></div><small></small></div>
         </div>
         <div id="head-actions" class="head-actions"></div>
       </div>
@@ -176,6 +177,14 @@
       <footer><span></span><button type="button" class="btn" data-action="close">Cancel</button><button class="btn main">Save</button></footer>
     </form>
   </dialog>
+
+  <dialog id="d-limits"><form data-form="limits">
+    <h2>Monthly limits</h2>
+    <p class="hint">Limits cover one-off expenses. Recurring bills are counted separately.</p>
+    <div id="limit-fields" class="limit-fields"></div>
+    <p id="limits-preview" class="result" aria-live="polite"></p>
+    <footer><span></span><button type="button" class="btn" data-action="close">Cancel</button><button class="btn main">Save</button></footer>
+  </form></dialog>
 
   <dialog id="d-settings">
     <form data-form="settings"><h2>Settings</h2></form>

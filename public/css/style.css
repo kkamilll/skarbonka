@@ -44,6 +44,10 @@ nav { display: flex; gap: 4px; }
 .head h1 { font-size: 16px; font-weight: 400; color: var(--band-dim); }
 .figure { font-size: clamp(40px, 7vw, 64px); line-height: 1.08; font-weight: 600; font-stretch: 78%; }
 .note { max-width: 58ch; margin-top: 6px; }
+.meter { max-width: 440px; margin-top: 18px; }
+.meter div { height: 8px; border-radius: 4px; background: var(--band-line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 4px; background: var(--mark); }
+.meter small { display: block; margin-top: 6px; font-size: 14px; color: var(--band-dim); }
 .month-nav { display: flex; align-items: center; gap: 6px; margin: 0 0 16px -10px; }
 .month-nav button { background: none; border: 0; color: var(--band-ink); min-width: 36px; height: 36px; border-radius: var(--round-small); font-size: 22px; line-height: 1; }
 .month-nav button:hover { background: var(--band-line); }
@@ -68,7 +72,7 @@ main { padding-top: 28px !important; padding-bottom: 64px !important; }
 .block > header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; min-height: 34px; margin-bottom: 8px; }
 .block h2 { font-size: 20px; font-weight: 600; font-stretch: 88%; }
 .link { background: none; border: 0; padding: 0; color: var(--main); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
-.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--round); overflow: hidden; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--round); overflow: hidden; box-shadow: 0 1px 3px rgb(20 50 35 / .05); }
 .row { display: flex; align-items: center; gap: 16px; padding: 11px 16px; min-height: 60px; }
 .row + .row { border-top: 1px solid var(--line); }
 .row .what { flex: 1; min-width: 0; }
@@ -93,8 +97,15 @@ button.name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ledger p { margin-top: 12px; }
 .bar { height: 8px; border-radius: 4px; background: var(--bar); margin-top: 8px; overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 4px; background: var(--main); }
-.cat { padding: 10px 16px; }
-.cat div:first-child { display: flex; justify-content: space-between; gap: 12px; }
+.bar.over i { background: var(--bad); }
+.cat { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.cat > div { flex: 1; min-width: 0; }
+.cat .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.cat small { display: block; margin-top: 4px; font-size: 14px; }
+.cat:first-child { padding-top: 16px; } .cat:last-child { padding-bottom: 16px; }
+.subhead.split { margin-top: 6px; border-top: 1px solid var(--line); }
+.icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--soft); color: var(--main); }
+.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .goal { padding: 16px; }
 .goal + .goal, .goal + .row { border-top: 1px solid var(--line); }
 .goal .line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -114,6 +125,7 @@ input:not([type=checkbox], [type=radio]), select { width: 100%; height: 42px; pa
 .unit { position: relative; } .unit i { position: absolute; right: 12px; top: 10px; font-style: normal; } .unit input { padding-right: 36px; }
 input[type=number] { appearance: textfield; } input::-webkit-inner-spin-button { appearance: none; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.limit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .check { display: flex; align-items: center; gap: 10px; }
 .check input, .switch input { accent-color: var(--main); } .check input { width: 18px; height: 18px; margin: 0; }
 .switch { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft); }

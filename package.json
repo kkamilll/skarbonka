@@ -1,6 +1,6 @@
 {
   "name": "mybudget",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "private": true,
   "description": "myBudget - home finances: income, expenses, savings and debts (Node.js + SQLite, zero dependencies)",
   "author": "kkamilll (https://github.com/kkamilll)",

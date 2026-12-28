@@ -24,7 +24,7 @@ export const state = {
   auth: {},
   bills: [], transactions: [], goals: [], debts: [], people: [],
   account: { balance: null, events: [] },
-  settings: { living_budget: 0, savings_goal: 0 },
+  settings: { living_budget: 0, savings_goal: 0, category_limits: {} },
   showSettled: false
 };
 
@@ -82,6 +82,19 @@ export function plan(month) {
   const reserve = Math.round(sum(yearlyBills().filter(active)) / 12 * 100) / 100;
   const spent = sum(expensesIn(month));
   return { income, living, savings, fixed, reserve, spent, left: living - spent, free: income - fixed - reserve - savings - living };
+}
+
+// Spending per category with its limit. Categories with a limit come first, the fullest on top.
+export function categorySpending(month) {
+  const limits = state.settings.category_limits || {};
+  const spent = Map.groupBy(expensesIn(month), p => p.bill.category);
+  return [...new Set([...Object.keys(limits), ...spent.keys()])]
+    .map(name => {
+      const amount = sum(spent.get(name) || []);
+      const limit = limits[name] || 0;
+      return { name, amount, limit, left: Math.round((limit - amount) * 100) / 100 };
+    })
+    .sort((a, b) => Boolean(b.limit) - Boolean(a.limit) || (a.limit ? b.amount / b.limit - a.amount / a.limit : b.amount - a.amount));
 }
 
 export const isGoalMoney = t => Boolean(t.goal_id) || t.category === 'Goal';

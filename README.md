@@ -13,6 +13,7 @@ A simple home budget app. See how much you have, how much you can still spend th
 - **Account:** income, expenses, savings and debts in one balance
 - **Recurring entries:** monthly and yearly bills, with salary and subscriptions added automatically
 - **Plan:** how much is left to spend per day until the end of the month
+- **Limits:** monthly spending limits per category, with a warning when you go over
 - **Savings:** goals with the amount to put aside each month
 - **Debts:** who owes whom, and bill splitting
 - **Comfort:** JSON backup and restore, CSV export, light and dark theme, mobile layout
