@@ -53,9 +53,11 @@ These apply to the server version. Set them as environment variables or in a `.e
 | `TRUST_PROXY` | off | Set to `1` only when running behind a reverse proxy |
 | `DATA_DIR` | `./data` | Directory for the database and its backups |
 
-## Deployment
+## Hosting
 
-Set a strong `APP_PASSWORD` (without one, remote access is blocked), point `DATA_DIR` to persistent storage and serve the app over HTTPS. Behind a reverse proxy, also set `TRUST_PROXY=1`. Health check: `GET /api/health`.
+GitHub Pages keeps data in the browser. For shared data run the app on a server with a permanent disk, HTTPS and a strong `APP_PASSWORD`.
+
+Step by step: [docs/hosting.md](docs/hosting.md).
 
 ## Security
 
